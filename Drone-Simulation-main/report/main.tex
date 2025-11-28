@@ -1,0 +1,1842 @@
+\documentclass[12pt]{report}	%Document Class Specification
+
+\setlength{\textwidth}{6.25in} % original 6.25 %Text Length Setup
+\setlength{\textheight}{8in}
+
+\renewcommand{\baselinestretch}{1.3}	%Page Margin Setup
+\oddsidemargin 20pt    %  Left margin on odd-numbered pages.
+\evensidemargin 20pt   %  Note that \oddsidemargin = \evensidemargin
+\topmargin 0pt
+
+% for border
+\usepackage{fancybox}
+\usepackage{pslatex}
+\usepackage{color}
+\usepackage[usenames,dvipsnames]{xcolor}
+\usepackage{setspace}
+\usepackage{fancybox}
+\usepackage{pslatex}
+\usepackage{color}
+\usepackage[usenames,dvipsnames]{xcolor}
+\usepackage{setspace}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{setspace}
+\usepackage{enumitem}
+\usepackage{sectsty}
+\chapterfont{\Large\sc\centering}
+\chaptertitlefont{\centering}
+\usepackage[english]{babel}
+\usepackage[utf8]{inputenc}
+\usepackage{fancyhdr}
+\usepackage[labelfont=bf]{caption}
+
+
+% Define Packages
+\usepackage{graphics}
+\usepackage{longtable}
+\usepackage{array}
+%\usepackage[table]{xcolor}
+\usepackage{epsfig}
+\usepackage{listing}
+\usepackage{graphicx}
+\usepackage{titlesec}
+\usepackage{url}
+\usepackage{fancyhdr}
+\usepackage{float}
+\usepackage{fancybox}
+\usepackage{xcolor}
+\usepackage[left=3.50cm,top=2.47cm,right=2.55cm,bottom=3.175cm]{geometry}
+\usepackage{pdfpages}
+%\usepackage{listings}
+%\usepackage[font=normalsize,labelfont=bf]{caption}
+\usepackage{listings}
+\lstset{
+  basicstyle=\ttfamily,
+  columns=fullflexible,
+  frame=single,
+  breaklines=true,
+  postbreak=\mbox{\textcolor{red}{$\hookrightarrow$}\space},
+}
+\usepackage[titles]{tocloft}
+\setlength{\cftbeforechapskip}{4pt}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+
+%Change Font Size Of Titles
+%\titleformat{\chapter}[display]
+  %{\normalfont\large\bfseries\centering}{\chaptertitlename\ \thechapter}{14pt}{\large}
+%\titleformat{\section}{\normalsize \bfseries}{\thesection}{1em}{}
+%\titleformat{\subsection}{\normalsize \bfseries}{\thesubsection}{1em}{}
+\titleformat{\chapter}[display]{\normalfont\centering\fontsize{16}{19}\bfseries}{\chaptertitlename\ \thechapter}{1em}{}
+
+\titleformat{\section}{\normalfont\fontsize{14}{17}\bfseries}{\thesection}{1em}{}
+
+\titleformat{\subsection}{\normalfont\fontsize{12}{14}\bfseries}{\thesubsection}{1em}{}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+% Begin document "environment".
+
+\begin{document}
+\fancypage{\setlength{\fboxsep}{20pt}\doublebox}{}
+%Rename "Bibliography" to "References"
+\renewcommand\bibname{References} 
+%For the header and footer
+\fancypagestyle{plain}{%
+%\fancyfoot[L]{\emph{Department of Computer Science, Sanjivani College of Engineering, Kopargaon}} % except the center
+\fancyfoot[R]{\thepage}
+\renewcommand{\headrulewidth}{0.0pt}
+\renewcommand{\footrulewidth}{0.0pt}
+}
+\pagestyle{fancy}
+\rhead{\emph{Student
+}}
+\lhead{}
+%%\fancyfoot[LO,LE]{\emph{Department of Computer Engineering,  Sanjivani College of Engineering, Kopargaon.}}
+\cfoot{}
+\fancyfoot[RO, RE]{\thepage}
+\renewcommand{\headrulewidth}{0.0pt}
+\renewcommand{\footrulewidth}{0.0pt}
+
+
+
+% Settingup fancybox border
+\fancypage{\setlength{\fboxsep}{10pt}\doublebox}{}
+%Rename "Bibliography" to "References"
+\renewcommand\bibname{References} 
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%	
+%Title Page
+\begin{titlepage}
+\thisfancypage{\setlength{\fboxsep}{10pt}\doublebox }{}
+\vspace*{0.1in}
+\begin{center}
+            {\bf SAVITRIBAI PHULE PUNE UNIVERSITY,PUNE}\\
+           {\bf A}\\
+		{ \bf PROJECT STAGE-I REPORT ON}\\
+		%{ \bf {REPORT ON}}\\
+\vspace{0.1in}
+{\Large \bf \textcolor{red}{``IPL Match Win Prediction''}}
+		\\
+\vspace{0.1in}
+{ \bf SUBMITTED TOWARDS THE}\\
+{ \bf  PARTIAL FULFILLMENT OF THE AWARD OF THE DEGREE OF }\\
+{ \bf BACHELOR OF TECHNOLOGY (COMPUTER ENGINEERING)}\\
+{{\bf BY}}\\
+\end{center} 
+  
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lll}
+{{\color[HTML]{58429B} \textbf{MR. VARUN BHARDWAJ}}} &  & {{\color[HTML]{58429B} \textbf{{[}UCS19M1011{]}}}} \\
+{\color[HTML]{58429B} \textbf{MR. KALE AJAY}}                          &  & {\color[HTML]{58429B} \textbf{{[}UCS19M1052{]}}}                     \\
+{\color[HTML]{58429B} \textbf{MR. SHREYAS MALU}}                       &  & {\color[HTML]{58429B} \textbf{{[}UCS19M1070{]}}}                     \\
+{\color[HTML]{58429B} \textbf{MR. OMPRAKASH NARSALE}}                  &  & {\color[HTML]{58429B} \textbf{{[}UCS19M1079{]}}}                    
+\end{tabular}
+\end{table}
+
+\textbf{\textcolor{violet}{\hspace{7.07cm}}}
+
+		\begin{center}
+		%\vspace{0.1in}  
+		%{\bf \textcolor{red}{(BEIT)}}\\       
+		%\vspace{0.1in}
+		{\bf{UNDER THE GUIDANCE OF}}\\
+		\vspace{0.1in}
+		{\large \bf \textcolor{red}{Dr. B. J. Dange }}\\
+		%\vspace{0.1in}
+		
+		%\vspace{0.1in}
+		\begin{figure}[h]
+		\begin{center}
+         \includegraphics[width=4cm, height=4cm]{logo.png}\\
+		\end{center}
+		%\centerline{\psfig{figure=logo.jpg,hight=5}}
+		\label{atcres}
+		\end{figure}
+		%\vspace{0.1in}
+		{\bf { Department of Computer Engineering}}\\
+		{ \bf SANJIVANI COLLEGE OF ENGINEERING }\\
+		{\bf  KOPARGAON-423603}\\
+		{\bf  (AN AUTONOMOUS INSTITUTE)}\\
+		{\bf 2023-2024}
+		\end{center}
+		\hspace*{5.0in}\bf \textcolor{black}{[43/2023-2024]}
+		
+\end{titlepage}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%Certificate
+\thisfancypage{\setlength{\fboxsep}{10pt}\doublebox}{}	
+\begin{titlepage}
+\begin{center}
+%{\LARGE\textbf{\bf \textcolor{red}{CERTIFICATE}}}\\
+\begin{figure}[h]
+\begin{center}
+\includegraphics[width=3cm,height=3cm]{logo}\\
+        \end{center}
+        \end{figure}
+        
+	{  Sanjivani College of Engineering, Kopargaon-423603 }\\
+ { (An Autonomous Institute)}\\
+   { DEPARTMENT OF COMPUTER ENGINEERING}\\
+   \vspace{0.2in}
+  {\LARGE\textbf{\bf \textcolor{green}{CERTIFICATE}}}\\
+  \vspace{0.1in}
+		{\small This is to certify that the  project entitled}\\
+		\textbf{\bf \textcolor{red}{``IPL Match Win Prediction''}}\\
+		{\small Submitted by}\\
+		\end{center}
+  
+\begin{table}[H]
+\centering
+\begin{tabular}{lll}
+{{\color[HTML]{58429B} \textbf{MR. VARUN BHARDWAJ}}} &  & {{\color[HTML]{58429B} \textbf{{[}UCS19M1011{]}}}} \\
+{\color[HTML]{58429B} \textbf{MR. KALE AJAY}}                     &  & {\color[HTML]{58429B} \textbf{{[}UCS19M1003{]}}}                     \\
+{\color[HTML]{58429B} \textbf{MR. SHREYAS MALU}}                          &  & {\color[HTML]{58429B} \textbf{{[}UCS19M1070{]}}}                     \\
+{\color[HTML]{58429B} \textbf{MR. OMPRAKASH NARSALE}}                      &  & {\color[HTML]{58429B} \textbf{{[}UCS19M1079{]}}}                    
+\end{tabular}
+\end{table}
+
+\textbf{\textcolor{violet}}%\end{center}
+
+
+  \begin{center}
+		{\small is a bonafide work carried out by students under the supervision of\\ Dr. B. J. Dange and it is submitted towards the partial fulfillment of the\\ requirement of Bachelor of Technology (Computer Engineering).\\ During the Academic Year 2022-23}\\
+  \end{center}
+	
+	 
+\vspace*{0.2in}
+\hspace*{0.6in}{\bf \textcolor{red}{Dr. B. J. Dange}} \hspace*{2.0in}{\bf \textcolor{red} {Dr. S.R. Deshmukh}}\\
+\hspace*{0.9in} [Internal Guide] \hspace*{1.8in} [ Project Co-Ordinator]\\
+% \hspace*{0.6in} [Dept. of Computer Engg.] \hspace*{1.3in} [Dept. of Computer Engg.]\\
+\begin{center}
+\hspace*{0.1in}{\bf \textcolor{red}{Dr. D. B. Kshirsagar }} \hspace*{1.9in}{\bf \textcolor{red}{Dr. A. G. Thakur}}\\
+\hspace*{0.0in} [Head of Dept.] \hspace*{2.2in} [  Director]\\
+% \hspace*{0.2in} [Dept. of Computer Engg.] \hspace*{1.3in} [Sanjivani College of Engg.]\\
+\end{center}
+\vspace*{0.5cm}
+\textcolor{blue}{\textbf{Signature of Internal Examiner}} \hspace*{1.5in} \textcolor{blue}{\textbf{Signature of External Examiner}}\\
+% \vspace*{0.1in}
+
+%{\bf Place :Kopargaon}\\
+%\hspace*{0.21in}{\bf Date  :}
+
+
+\end{titlepage}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+%Partial Project Sheet
+
+    \thisfancypage{\setlength{\fboxsep}{10pt}\doublebox}{}	
+    \begin{titlepage}
+    \begin{center}
+		{\Large\textbf{\bf {PROJECT APPROVAL SHEET}}\\
+		\vspace{0.1in}}
+		{\small \textbf{A} }\\
+		{\small  \textbf{PROJECT STAGE- I REPORT}}\\
+		{\small  \textbf{ON}}\\
+		\vspace{0.1in}
+		\textbf{\bf \textcolor{red}{```IPL Match Win Prediction''}}\\
+		\vspace{0.1in}
+		{\small \textbf{Is Successfully Completed By}}\\
+		\end{center}
+		% \hspace*{2in}{\bf \textcolor{violet}{Ms. BHOI YOGITA K.[UCS19F1013]}}\\
+		% \hspace*{2in}{\bf \textcolor{violet}{Mr.  GONDKAR DARSHAN R.[UCS19M1039]}}\\    
+		% \hspace*{2in}{\bf \textcolor{violet}{Mr. NIKAM JAYDIP A.[UCS19M1081]}}\\    
+		% \hspace*{2in}{\bf {\textcolor{violet}{Mr. GANDAL GAURAV D.[UCS20M2179]}}\\    
+
+
+\begin{table}[H]
+\centering
+\begin{tabular}{lll}
+{{\color[HTML]{58429B} \textbf{MR. VARUN BHARDWAJ}}} &  & {{\color[HTML]{58429B} \textbf{{[}UCS19M1011{]}}}} \\
+{\color[HTML]{58429B} \textbf{MR. KALE AJAY}}                     &  & {\color[HTML]{58429B} \textbf{{[}UCS19M1003{]}}}                     \\
+{\color[HTML]{58429B} \textbf{MR. SHREYAS MALU}}                          &  & {\color[HTML]{58429B} \textbf{{[}UCS19M1070{]}}}                     \\
+{\color[HTML]{58429B} \textbf{MR. OMPRAKASH NARSALE}}                      &  & {\color[HTML]{58429B} \textbf{{[}UCS19M1079{]}}}                    
+\end{tabular}
+\end{table}
+
+		
+		\begin{center}
+		{\small \textbf{At}}\\
+		\vspace{0.1in}
+	    \textbf{DEPARTMENT OF COMPUTER ENGINEERING}\\
+	    \vspace{0.1in}
+	    {\small \textbf{SANJIVANI COLLEGE OF ENGINEERING,KOPARGAON – 423603}}\\
+     \vspace{0.1in}
+	      \textbf{(AN AUTONOMOUS INSTITUTE)}\\ 
+       \vspace{0.1in}
+	    \textbf{SAVITRIBAI PHULE PUNE UNIVERSITY, PUNE}\\
+	     
+	  
+	     \vspace{0.1in}
+	    \textbf{ACADEMIC YEAR 2023-24}\\ 
+	    \end{center}
+
+\vspace*{0.5in}
+\hspace*{0.6in}{\bf \textcolor{red}{Dr. B. J. Dange}} \hspace*{2.0in}{\bf \textcolor{red} {Dr. S.R. Deshmukh}}\\
+\hspace*{0.9in} [Internal Guide] \hspace*{1.8in} [ Project Co-Ordinator]\\
+% \hspace*{0.6in} [Dept. of Computer Engg.] \hspace*{1.3in} [Dept. of Computer Engg.]\\
+\vspace*{0.3in}
+\begin{center}
+\hspace*{0.1in}{\bf \textcolor{red}{Dr. D. B. Kshirsagar }} \hspace*{1.9in}{\bf \textcolor{red}{Dr. A. G. Thakur}}\\
+\hspace*{0.0in} [Head of Dept.] \hspace*{2.2in} [  Director]\\
+% \hspace*{0.2in} [Dept. of Computer Engg.] \hspace*{1.3in} [Sanjivani College of Engg.]\\
+\end{center}
+
+% \vspace*{0.6in}
+% \hspace*{0.1in}{\bf  Prof.A. D. Sangale} \hspace*{0.9in} {\bf Dr. A. B. Pawar} \hspace*{1 in}{\bf Dr. D. B. Kshirsagar}\\
+% \hspace*{0.2in}[Internal Guide] \hspace*{0.8in} [Project Coordinator] \hspace*{1.0in} [H.O.D]\\
+% \hspace*{0.0in}[Dept. of Computer Engg.] \hspace*{0.1in}[Dept. of Computer Engg.] \hspace*{0.1in} [Dept. of Computer Engg.]
+
+
+
+
+%{\bf Place :Kopargaon}\\
+%\hspace*{0.21in}{\bf Date  :}
+
+
+		\end{titlepage}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Acknowledgement
+%Header And Footer
+\thisfancypage{\setlength{\fboxsep}{10pt}\doublebox}{}	
+%\fancyhead[L]{\leftmark}
+\rhead[RO]{\scriptsize{\it IPL Match Win Prediction}}
+\lfoot[LE, RO]{\scriptsize{\it Department of Computer Engineering, Sanjivani College of Engineering, Kopargaon }}
+\pagestyle{fancy}
+
+\pagenumbering{Roman}			%page number in Roman.
+\chapter*{ACKNOWLEDGEMENT}
+\paragraph{}``IPL Match Win Prediction” has been a subject with tremendous scopeto research, which leads one’s mind to explore new heights in the field of Computer Engineering, and its miscellaneous applications. We dedicate all our project work to our esteemed guide \textbf{Prof. B. J. Dange} whose interest and guidance helped us to complete the work successfully as well as he has provided facilities to explore the subject with more enthusiasm.
+
+This experience will always encourage us to do our work perfectly and professionally. We also extend our gratitude to \textbf{Dr. D. B. Kshirsagar (H.O.D. Computer Department).}
+
+We express our immense pleasure and thankfulness to all the teachers and staff of the Department of Computer Engineering, Sanjivani College of Engineering, Kopargaon for their cooperation and support. Last but not least, we thank all others, and especially our parents and friends, who in one way or another, helped us in the successful completion of this project.
+
+
+
+
+\begin{flushright}
+{
+\begin{minipage}{2.3 in}
+
+\vspace*{0.8in}
+\textbf{MR. VARUN BHARDWAJ}\\
+\textbf{MR. KALE AJAY}\\
+\textbf{MR. SHREYAS MALU}\\
+\textbf{MR. OMPRAKASH NARSALE}\\
+\textbf{}\\
+\vspace*{0.1in}
+\textbf{(B.TECH. COMPUTER)}
+
+
+\end{minipage}} \hfill
+\end{flushright}
+\newpage
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+	\thisfancypage{\setlength{\fboxsep}{10pt}\doublebox}{}	
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%Abstract
+	\thisfancypage{\setlength{\fboxsep}{10pt}\doublebox}{}	
+
+\chapter*{ABSTRACT}
+\paragraph{}Cricket is the most popular, exciting and fascinating game that the people of the entire world and every age group are very crazy to see and play. It is considered to be the most interesting and uncertain game. For many it becomes a billion-dollar market as they speculate financially, hope of being able to earn profit. In this project, we have implemented the predicting uncertainty of who will win the upcoming IPL match based on the certain attributes like Record of previous matches, toss, players, man of the match, venue. In this project we propose a model using machine learning algorithms that can predict winning team in probability format based on past data available.
+
+\newpage
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%Default Pages
+	\thisfancypage{\setlength{\fboxsep}{10pt}\doublebox}{}	
+\tableofcontents	\thisfancypage{\setlength{\fboxsep}{10pt}\doublebox}{}	
+
+	\thisfancypage{\setlength{\fboxsep}{10pt}\doublebox}{}	
+
+\listoffigures
+	\thisfancypage{\setlength{\fboxsep}{10pt}\doublebox}{}	
+
+
+\newpage
+	\thisfancypage{\setlength{\fboxsep}{10pt}\doublebox}{}	
+
+
+	\thisfancypage{\setlength{\fboxsep}{10pt}\doublebox}{}	
+\listoftables
+	\thisfancypage{\setlength{\fboxsep}{10pt}\doublebox}{}	
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+	
+
+
+
+
+\chapter{INTRODUCTION}
+\pagenumbering{arabic}
+\section{Problem Definition}
+Cricket is much loved game of everyone. The IPL is professional men’s T-20 Indian cricket league which is world most famous T20 League. The use of statistical analysis in sports has been rapidly increasing over the years. This application design will be implemented for the purpose of analyzing IPL data by fetching different attributes and building a predictive model that could predict the winner of the match.
+
+\section{Literature Review/Relevant Theory}
+Literature survey is the most important step in software development process. Before developing the tool, it is necessary to determine the time factor, economy and company strength. Once these things are satisfied, ten next steps are to determine which operating system and language can be used for developing the tool. Once the programmers start building the tool the programmers need lot of external support. This support can be obtained from senior programmers, from book or from websites. Before building the system, the above consideration is taken into account for developing the proposed system.
+
+\textbf{Conference/Journal:} Published in 2018 8th International Conference on Communication System and Network Technologies.
+
+\textbf{Paper Title:} Predicting Results of Indian Premier League T-20 Matches Using Machine Learning.
+
+\textbf{Author:} Shilpi Agrawal, Suraj Pal Singh, Jayash Kumar Sharma
+
+We know Cricket is the most exciting and interesting game that the all age group people are verycrazy to see and play this game for many it becomes a billion-dollar market as they speculate financially, hope of being able to earn profit. The model classifies the data and compares the results and get accuracy which is the important one. As in the dataset there are many parameters are present. Out of them which parameters are helpful in the project. The factors affecting concept was taken by prediction of live cricket score from that we get to know the main factors which required for the prediction of score and the prediction of winning team. helps to understand the different machine learning algorithms working principal and their implementation. It creates the Model and Training dataset and helps to predict with the help of the model created.
+
+They give the proper knowledge of data collection and preparation also how to train the data and test the data is given by them which is more helpful. Given in detailed where the player performance prediction is given by collecting the old information or data. From the literature survey it is concluded that the machine learning is need of prediction.
+
+
+
+\section{Scope}
+\begin{enumerate}
+    \item Implementation of this project will predict which team will win or lose the match.
+\item Implementation of this project will enable to predict match score using machine learning algorithms.
+\item This system can be further updated to collect live data.
+
+
+\end{enumerate}
+
+
+
+\section{Objectives}
+\begin{itemize}
+    \item To Predict match win or loss probability on the basis of factor of ground, toss, previous matches, match record, ongoing match etc.
+
+\item To find out an algorithm that gives a faster and more accurate output when compared to the other algorithm.
+
+\item To give the feedback of how the teams can improve their own performance by using previous data.
+
+\item To decide better planning of how match should be played overall by the whole team regardless of the toss decision.
+
+
+
+\end{itemize}
+
+
+\chapter{REQUIREMENT ANALYSIS}
+Requirements Analysis or requirement engineering is a process of determining user expectations for new software or providing updates for previous products. These core points must be measurable, relevant and detailed. In the software engineering field this term is also called functional specifications. Requirements analysis mainly deals with communication with users or customers to determine system feature expectations, requirements and reduce convicts as demanded by various software users. Energy should be directed towards ensuring that the system or product conforms to user needs rather than attempting to turn user expectations to the requirements.
+
+\section{Requirement Specifications}
+Requirement specification describes the function and performance of the computer based system and constraints which govern its development. It can be a written document, a set of graphical models, a collection of scenarios, or any combination of above.  
+These are of 3 types:
+\begin{enumerate}
+    \item NR: Normal Requirements
+    \item ER: Expected Requirements
+    \item XR: Exciting Requirements
+\end{enumerate}
+
+\subsection{Normal Requirements}
+These are the requirements which are clearly stated by the customer so all these requirements will be present in the project for user satisfaction. 
+
+\begin{itemize}
+    \item NR1: System should predict IPL match win or loss.
+    \item NR2: Match result will also depend on the outcome of toss and players of the teams.
+    \item NR3: Prediction of result of match will also depend upon the previous outcomes of those teams matches.
+    
+\end{itemize}
+
+\subsection{Expected Requirements}
+These requirements are expected by the customer but not clearly stated by the customer. These are implicit types of requirements. 
+\begin{itemize}
+    \item ER1: System should be fast and reliable.
+    \item ER2: System should have a neat and clean user interface.
+    \item ER3: System should provide instruction of usage to the user.
+\end{itemize}
+
+\subsection{Exciting Requirements}
+These requirements are not stated by the customer but externally provided by the developer in order to maintain a good relationship with the customer. 
+\begin{itemize}
+    \item XR1: This module will connect to live match and show the live win probability of those teams.
+\end{itemize}
+
+\section{Validation of Requirements}
+Requirements validation is the process of checking that requirements defined for development, define the system that the customer really wants. To check issues related to requirements, we perform requirements validation. We usually use requirements validation to check error at the initial phase of development as the error may increase excessive rework when detected later in the development process.
+
+In the requirements validation process, we perform a different type of test to check the requirements mentioned in the Software Requirements Specification (SRS), these checks include:
+\begin{itemize}
+    \item Completeness checks
+\item Consistency checks
+\item Validity checks
+\item Realism checks
+\item Ambiguity checks
+\item Verifiability
+\end{itemize}
+
+The output of requirements validation is the list of problems and agreed on actions of detected problems. The lists of problems indicate the problem detected during the process of requirement validation. The list of agreed action states the corrective action that should be taken to fix the detected problem.
+
+The development of software begins once the requirements document is ready. One of the objectives of this document is to check whether the delivered software system is acceptable. For this, it is necessary to ensure that the requirements specification contains no errors and that it specifies the users requirements correctly. Also, errors present in the SRS will adversely affect the cost if they are detected later in the development process or when the software is delivered to the user. Hence, it is necessary to detect errors in the requirements before the design and development of the software begins. To check all the issues related to requirements, requirements validation is performed. In the validation phase, the work products produced as a consequence of requirements engineering are examined for consistency, omissions, and ambiguity. The basic objective is to ensure that the SRS reflects the actual requirements accurately and clearly. The requirement checklist as follows:  
+\begin{enumerate}
+    \item Are all requirements consistent? 
+    \item Are the requirements really necessary?
+    \item Is each requirement testable? 
+    \item Does the requirement model properly reflect the information function and behaviour of the system to be built? 
+\end{enumerate}
+
+\section{Functional Requirement}
+\begin{itemize}
+    \item System should take the input from the user.
+\item System should accept parameters like venue, teams, current score etc.
+ 
+
+\item System should predict the IPL match score prediction.
+
+\item System should predict the IPL match win prediction.
+
+\item System should give proper information.
+
+\end{itemize}
+
+\section{Non-Functional  Requirement}
+\begin{itemize}
+    \item System shall provide guidelines for user.
+
+\item System shall live for 24 hours.
+
+\item System shall backup the data.
+
+
+\end{itemize}
+
+
+\section{System Requirements}
+Requirements specify what features a product should include and how those features should work. They help to define the test criteria, which is vital for verification and validation.
+\subsection{Hardware Requirements}
+\begin{enumerate}
+    \item RAM: 4GB (min)
+\item Hard Disk :20 GB
+
+\item Processor: Intel core i3 8th Gen
+
+\item 64-bit CPU
+
+
+    
+\end{enumerate}
+
+\subsection{Software Requirements}
+\begin{itemize}
+\item Operating system: Windows 7,10,11.
+
+\item Browser: Chrome, Firefox
+
+\item IDE: Visual Studio Code or Jupiter
+
+\item Language: Python 3.7
+
+
+\end{itemize}
+
+
+
+\chapter{SYSTEM MODEL}
+Software process model is an intellectual demonstration of a process. It presents an explanation of a process. Process models may contain activities that are part of the software process. All software process models work on the five generic framework activities such as communication, planning, modelling, construction, and deployment. Each and every activity has its own functionality. The goal of the process model is to provide guidance for systematically coordinating and monitoring the tasks that must be accomplished in order to achieve the end product and the project objective.
+\section{Process Model}
+Software process model is an abstract representation of a process. The goal of process model is to provide guidance for systematically coordinating and controlling the tasks that must be performed in order to achieve the end product and the project objective. Incremental model is used as the process model in our system.
+
+\subsection{Incremental Model}
+Incremental model in software engineering is a one which associates the elements of waterfall model in an iterative manner. It delivers a series of releases called increments which provide progressively more functionality for the user as each increment is delivered. In the incremental model of software engineering, the waterfall model is frequently applied in each increment. The incremental model applies linear sequences in a required pattern as calendar time passes. Each linear sequence produces an increment in the work.
+
+\begin{figure}[h!]
+\begin{center}
+	\fbox{\includegraphics[width=10cm]{1.png}}
+	\caption{ Incremental Model}
+\end{center}
+\end{figure}
+
+A, B, C are modules of Software Product that are incrementally developedand delivered. Every subsequent release of a module adds function to the previous release. This process is continued until the complete system is achieved
+
+
+\subsection*{Phases of Incremental Model}
+\begin{enumerate}
+    \item Requirement analysis: In the very first phase of the incremental model, the product analysis expertise identifies the requirements. And the system functional requirements are understood by the requirement analysis team. To develop the software under the incremental model, this phase performs a crucial role.
+
+\item Design Development: In this phase of the development, the design of the system functionality and the development method are finished with success. When software develops new practicality, the incremental model uses style anddevelopment phase.
+
+\item Testing: In the incremental model, the testing phase checks the performance of each and every existing function as well as additional functionality. In the testing phase, the various methods are used to test the behaviour of each task.
+
+\item Deployment: Once the product is tested, it is deployed in the production environment or first User Acceptance Testing (UAT) is done depending on the customer expectation. In the case of UAT, a replica of the production environment is created and the customer along with the developers does the testing.
+
+\item Maintenance: After the deployment of a product on the production environment, maintenance of the product i.e., if any issue comes up and needs to be fixed or any enhancement is to be done is taken care by the developers.
+
+
+\end{enumerate}
+
+
+\subsection{Why to use Incremental Model}
+We used Incremental model for our system design because of reasons mention below:
+\begin{itemize}
+\item Major requirements must be defined: however, some detail can evolve with time.
+\item There is a need to get a product to market early.
+
+\item The software will be produced quickly during the software life cycle.
+\item It is flexible and less luxurious to change requirements and scope.
+\item Though the development stages changes can be done.
+\item This model is less costly than others.
+\item A customer can answer back to each building.
+
+
+\end{itemize}
+
+\subsection{Advantages}
+\begin{enumerate}
+\item Initial product delivery is faster.
+\item Lower initial delivery cost.
+\item Core product is developed leading i.e., main functionality is added in the first increment.
+\item After each iteration, regression testing should be conducted. During this testing, faulty elements of the software can be quickly recognized because few changes are made within any single iteration.
+ 
+\item It is generally easier to test and debug than other methods of software development because comparatively smaller changes are made during each iteration. This allows for more targeted and difficult testing of each element withinthe overall product.
+\item With each release, a new article is added to the product.
+\item Customers can reply to features and review the product.
+\item Risk of changing requirements is reduced.
+\item Workload is less.
+
+
+\end{enumerate}
+
+\subsection{Disadvantages}
+\begin{enumerate}
+\item It requires good planning and designing.
+
+\item Problems might be caused due to system architecture as such not all requirements are collected up front for the entire software lifecycle.
+\item Each iteration phase is rigid and does not overlap each other.
+
+
+\end{enumerate}
+
+Rectifying a problem in one unit requires correction in all the units and consumes a lot of time. It may arise affecting to system architecture because not all necessities are gathered up front for the entire software life cycle.
+
+\section{System Breakdown Structure}
+\begin{figure}[h!]
+\begin{center}
+	\fbox{\includegraphics[width=10cm]{2.jpg}}
+	\caption{System Breakdown Structure}
+\end{center}
+\end{figure}
+
+\section{Module Details}
+These are the following modules which will be executed in this system.
+\begin{enumerate}
+    \item Users
+    \item System
+\end{enumerate}
+
+\subsection{User}
+\begin{itemize}
+    \item User can give the input for particular parameter.
+    \item User can view the predicted win or loss probability and score.
+\end{itemize}
+
+\begin{enumerate}
+\item Parameter Input:
+
+In order to predict the win or loss and score of the match the user has to enter some parameters so this module takes these parameters and sends them to the system for prediction and analysis.
+ 
+
+\item Score Prediction:
+
+It predicts the score of the IPL match, the user has to enter some parameters so this module takes these parameters and sends them to the system for Score of the Team.
+
+\item Win Prediction:
+
+For entered parameters the system will predict the win probability of the match then this module will take that result and display it to the user.
+
+\end{enumerate}
+
+\subsection{Admin Module}
+\begin{itemize}
+    \item Admin module will store details in the database.
+\item Admin module will produce a message.
+\item Admin module will send a message to the user.
+
+\end{itemize}
+
+\begin{enumerate}
+    \item Data Collection:
+    
+Data collection is the process of gathering and measuring information from countless different sources.
+\item Pre-processing:
+
+Preprocessing involves adding the missing values, the correct set of data, and extracting the functionality. Data set form is important to the process of analysis.
+\item Model Building:
+\begin{enumerate}
+    \item Data Splitting:
+Data splitting is when data is divided into two or more subsets. Typically, with a two-part split, one part is used to evaluate or test the data and the other to train the model. Data splitting is an important aspect of data science, particularly for creating models based on data.
+
+
+\item Training Prediction Model:
+Training data is the data you use to train an algorithm or machine learningmodel to predict the outcome you design your model to predict.
+ 
+
+\item Testing Prediction Model:
+Test data is used to measure the performance, such as accuracy or efficiency,of the algorithm you are using to train the machine.
+
+\end{enumerate}
+\item Performance analysis of machine learning algorithm:
+
+The performance of any ML algorithm may improve with the utilization of a distinct set of features in the same training dataset.
+
+\end{enumerate}
+
+
+
+
+
+\section{Project Estimation}
+In this section various calculation and estimations related to project has been calculated. The figure shows the system modules. The number of lines required for implementation of various modules can be estimated as follows
+
+\subsection{Estimation in KLOC}
+Estimation is the process of finding an estimate, or approximation, which is a value that can be used for some purpose even if input data may be incomplete, uncertain, or unstable. Estimation determines how much money, effort, resources, and time it will take to build a Specific system or product. The number of lines required for implementation of various modules can be estimated as follows.
+
+\begin{table}[H]
+\centering
+\caption{Estimation of KLOC}
+\label{tab:my-table}
+\begin{tabular}{|l|l|l|}
+\hline
+\multicolumn{1}{|c|}{\textbf{Sr.no}} & \multicolumn{1}{c|}{\textbf{Task}} & \multicolumn{1}{c|}{\textbf{Estimated KLOC}} \\ \hline
+1 & Data Preprocessing            & 0.6 \\ \hline
+2 & Training prediction model & 0.5 \\ \hline
+3 & Performance Analysis of ML Algorithm         & 0.6 \\ \hline
+4 & Parameter Input         & 0.4 \\ \hline
+5 & Score Prediction         & 0.6 \\ \hline
+6 & Match win/loss prediction & 0.6 \\ \hline
+  & \textbf{Total}         & 3.3 \\ \hline
+\end{tabular}
+\end{table}
+
+\subsection{Efforts}
+The Efforts required in person/month for implementation can be estimated as follows:
+$$Effort = a*(LOC)^b$$
+Where, $a=3.2$ and $b=1.05$.
+
+Hence, we get:
+$$Effort=3.2*(KLOC)^{1.05}$$
+$$\Rightarrow Effort=3.2*(3.3)^{1.05}$$
+$$\Rightarrow Effort=11.2\quad persons/month$$
+
+\subsection{Development time in months}
+We know that:
+$$Time\ required=\frac{Efforts}{No.\ of\ Developers}$$
+$$\Rightarrow Time\ required=\frac{11.2}{4}$$
+$$\Rightarrow Time\ required=2.8\quad months$$
+
+\subsection{Total Time Required for Project Development}
+The total time required can be calculated as follows:
+\begin{table}[H]
+\centering
+\caption{Time Required for Project Development}
+\label{tab:time-table}
+\begin{tabular}{|l|l|}
+\hline
+\multicolumn{1}{|c|}{\textbf{Task}}  & \multicolumn{1}{c|}{\textbf{Time Required}} \\ \hline
+Requirement Analysis and Design      & 3 months                                    \\ \hline
+Implementation and Testing           & 2.8 months                                 \\ \hline
+\multicolumn{1}{|c|}{\textbf{Total}} & 5.8 months                                 \\ \hline
+\end{tabular}
+\end{table}
+
+Hence, total time required is nearly 5.8 months.
+
+\subsection{Number of Developers (N)}
+The project is assigned to a group of 4 people (developers). Hence, the number of developers is taken 4.
+
+The developers are as follows:
+\begin{itemize}
+    \item D1: Varun Bhardwaj.
+\item D2: Ajay Kale. 
+\item D3: Shreyas Malu.
+\item D4: Omprakash Narsale.
+
+\end{itemize}
+
+\chapter{SYSTEM ANALYSIS}
+\section{Project Scheduling and Tracking}
+Project Preparation and Tracing is important because in order to build a complex system, many software engineering tasks occur in parallel, and the result of work performed during one task may have a reflective effect on work to be conducted in another task. The inter dependencies are very difficult to understand without a detailed schedule.
+
+\subsection{Project   Work   and   Breakdown    Structure (Analysis)}
+The project work is decomposed into the following work breakdown structure as a part of the analysis phase.
+
+\begin{figure}[h!]
+\begin{center}
+	\fbox{\includegraphics[width=10cm]{4.png}}
+	\caption{System Breakdown Structure}
+\end{center}
+\end{figure}
+
+
+
+Various tasks have been mentioned in the above diagram. 
+\begin{itemize}
+    \item {\bf T1 : Communication}
+    Software development process starts with the communication between customer and developer. 
+According to need of project, we gathered the requirements related to project. Requirement 
+gathering is an important aspect as the developer will come to know what customer expects from 
+the project and also he can help a customer to know more features that can be added to project as he is a technical person. The most important thing needed is that communication should be smooth 
+and clear that means developer should easily understand the demands of customer.
+
+    
+    \item {\bf T2 : Planning }
+  It includes complete estimation and scheduling (complete time line chart for project development). 
+Before starting the project tasks should be scheduled that means there should be starting and ending 
+date assigned for each and every task and developer should work harder to complete the required 
+task within time chosen at the time of scheduling. 
+
+    
+    \item {\bf T3 : Modeling }
+    It includes detailed requirements analysis and project design (algorithm, flowchart etc). Flowchart 
+shows complete pictorial view of the project and algorithm is step by step solution of problem. 
+Both flowchart and algorithm will be helpful in knowing the overall view of project and serve as 
+a base for development of whole project. 
+
+
+    \item {\bf T4 : Risk Management }
+    It is a process of identifying, organizing, assessing and controlling threats to some organizations’ capitals and earnings which assets overall or partial software product or performance. These threats, or risk, could stem from a wide variety of sources, including financial uncertainty, legal liabilities, strategies, management errors, accidents and natural disasters.
+
+\end{itemize}
+
+\section{Project work breakdown structure (Implementation) }
+Implementation is the stage of the project when the theoretical design is turned out into a 
+working system. Thus, it can be considered to be the most critical stage in achieving a successful 
+new system and in giving the user, confidence that the new system will work and be effective.
+\begin{figure}[h!]
+\begin{centering}
+	\includegraphics[width=12cm]{5.jpg}
+	\caption{  Breakdown Structure (Implementation) }
+\end{centering}
+\end {figure}
+
+Implementation is the stage of the project when the theoretical design isturned out into a working system. Thus, it can be considered to be the most critical stage in achieving a successful new system and in giving the user, confidence that the new system will work and be effective.
+The modules included in the system are:
+\subsubsection{User}
+\begin{itemize}
+\item Users can easily give input parameters.
+
+\item Users can view the IPL match win prediction.
+
+\end{itemize}
+
+\begin{enumerate}
+\item Parameter Input: In order to predict the winner of the match the user has to enter some parameters so this module takes these parameters and sends them to the system for IPL win prediction and analysis.
+\item Score Prediction: For entered parameters the system will predict the score of the team of the IPL match then this module will take that result and display it to the user.
+\item IPL Match Win Prediction: For entered parameters the system will predict the winner of the IPL match then this module will take that result and display it to the user.
+
+\end{enumerate}
+
+
+\subsubsection{Admin}
+\begin{itemize}
+    \item System will do the IPL match win prediction.
+\item System will show the performance analysis of Machine Learning Algorithms.
+
+\end{itemize}
+
+\begin{enumerate}
+    \item Data Collection: Data collection is the process of gathering and mea- suring information from countless different sources. In order to use the data we collect to develop practical artificial intelligence (AI) and ma- chine learning solutions, it must be collected and stored in a way that makes sense for the business problem at hand.
+\item Pre-processing: Preprocessing the data is considered as a significant step in the machine learning phase. Preprocessing involves adding the missing values, the correct set of data, and extracting the functionality. Data set form is important to the process of analysis. The data collected in this step will be induced in Google Colab platform in the form of python programming in order to get the desired output. In data preprocessing we are going to use the different libraries like pan- das, Numpy, matplotlib to perform operations and analyze the data. Using these libraries, we are performing the different significant operation such as Extracting dependent and independent variables, handling the missing data, Feature scaling.
+\item Feature Analysis: In this Module we are analyzing feature that how it affects the output on different values. We will analyse all the features.
+
+
+\item Training Prediction Model: Training data is the data you use to train an algorithm or machine learning model to predict the outcome you design your model to predict. If you are using supervised learning or some hybrid that includes that approach, your data will be enriched with data labeling or annotation. In order to train machine learning model, we have to split our data into two parts, splitting of data will be like 70\% train set and 30\% test set or 80\% train set and 20\% test set etc. Use the train test split() function in sklearn to split the sample set into a training set, which we will use to train the model, and a test set, to evaluate the model.
+\item Testing Prediction Model: Test data is used to measure the performance, such as accuracy or efficiency, of the algorithm you are using to train the machine. Test data will help you see how well your model can predict new answers, based on its training. Both training and test data are important for improving and validating machine learning models.
+\item Performance analysis of machine learning algorithm: In accurate prediction, machine learning (ML) algorithms and the selected features play a major role. The performance of any ML algorithm may improve with the utilization of a distinct set of features in the same training dataset. We are using following three Machine Learning Algorithms:
+
+\begin{enumerate}
+    \item Linear regression: To predict the continuous values, Linear regression is used. Certain known parameters are given to the machine learning algorithms, it predicts the continuous values as output. It cannot used for the classification problems. The proposed model predicts the score using the Linear Regression.
+\item Ridge regression: Ridge regression is also used to predict the continuous values. When the variables used for the prediction greater than the observations of when multicollinearity present in the data, ridge regression is used set has multicollinearity (correlations between predictor variables).
+
+
+\item Lasso regression: Lasso regression is a type of linear regression that used for predicting the continuous values. Shrinkage is used in the lasso regression. When data values focus towards central point shrinkage occurs. Shrinkage is where data values are shrunk towards a central point, like the mean. The lasso procedure encourages simple, sparse models.
+\item Decision tree: It is supervised machine learning algorithm. It is used for classification problem. It splits the data based on the entropy and information gain. It looks like flow chart. It creates the various categories within the categories. It splits the data of the high information gain first. It created a “Toss Winner” as root node and split the data further.
+\item Random forest: Random Forest classifier creates multiple decision trees and find out the individual output. It combines all the results together and give the results with more accuracy. It can be used as both classification and regression.
+\item SVC: Classification is used, when the target variable represents particular category. Proposed system used classification for the winning prediction of the IPL matches such as “Winner” or “Looser”. Winning prediction is the binary classification.
+
+\end{enumerate}
+\end{enumerate}
+
+\section{Task Identification} 
+Following analysis and design tasks are to be carried out in the process of analysis and design of the project. All project modules are divided into following tasks.
+
+\begin{itemize}
+\item T1: Project Definition Searching
+\item T2: Project Definition Preparation
+\item T3: Literature Collection
+\item T4: Project Definition Finalization
+\item T5: Dataset Collection
+\item T6: Synopsis Preparation
+\item T7: Requirement Analysis and Validation
+\item T8: Determine Process Model (Incremental Model)
+\item T9: System Breakdown Structure
+\item T10: Project Estimation in KLOC
+\item T11: Project Scheduling and Tracking
+\item T12: Analysis Modelling using Behavioral, Functional and Architectural Modelling
+\item T13: Feasibility Management of Project using Mathematical Modelling
+\item T14: Risk Analysis, Project Management and Risk Management
+\item T15: Report Preparation
+\item T16: Data Preprocessing using Preprocessing Techniques
+\item T17: Extracting the Features from the Preprocessed Dataset
+\item T18: Creating Graphical User Interface
+\item T19: Model Training using Linear Regression, Ridge Regression, Lasso Regression, SVC, Decision Tree, Random Forest Algorithms
+ 
+
+\item T20: Predicting the Score of the Team and Win Probability of the IPL Match
+\item T21: Testing of the Generated Model
+\item T22: Deployment of Project
+
+\end{itemize}
+
+
+
+
+
+\subsection{Project Schedule}
+Table 4.1 describes the schedule for project development and also highlight all the task to be carried out along with their duration, dependency and developer(s) assign to accomplish the task.
+\begin{table}[H]
+\centering
+\caption{Project Task Table}
+\label{tab:my-table}
+\begin{tabular}{|l|l|l|l|}
+\hline
+\multicolumn{1}{|c|}{\textbf{Task}} & \multicolumn{1}{c|}{\textbf{Days}} & \multicolumn{1}{c|}{\textbf{Dependencies}} & \multicolumn{1}{c|}{\textbf{Developer Assigned}} \\ \hline
+T1                                  & 5                                  & -                                          & D1,D2,D3,D4                                      \\ \hline
+T2                                  & 7                                  & T1                                         & D1,D2,D3,D4                                      \\ \hline
+T3                                  & 3                                  & T2                                         & D1,D2,D3,D4                                      \\ \hline
+T4                                  & 6                                  & T1, T2,T3                                  & D1,D2,D3,D4                                      \\ \hline
+T5                                  & 3                                  & T2                                         & D1,D2,D3,D4                                      \\ \hline
+T6                                  & 8                                  & T3,T4                                      & D1,D2,D3,D4                                      \\ \hline
+T7                                  & 9                                  & T6                                         & D1,D2,D3,D4                                      \\ \hline
+T8                                  & 5                                  & -                                          & D1,D2,D3,D4                                      \\ \hline
+T9                                  & 4                                  & T5                                         & D1,D2,D3,D4                                      \\ \hline
+T10                                 & 3                                  & -                                          & D1,D2,D3,D4                                      \\ \hline
+T11                                 & 3                                  & -                                          & D1,D2,D3,D4                                      \\ \hline
+T12                                 & 4                                  & T7, T8, T9                                 & D1,D2,D3,D4                                      \\ \hline
+T13                                 & 5                                  & T11                                        & D1,D2,D3,D4                                      \\ \hline
+T14                                 & 6                                  & T8                                         & D1,D2,D3,D4                                      \\ \hline
+T15                                 & 14                                 & T7,T8                                      & D1,D2,D3,D4                                      \\ \hline
+T16                                 & 14                                 & T14                                        & D1,D2,D3,D4                                      \\ \hline
+T17                                 & 12                                 & T15                                        & D1,D2,D3,D4                                      \\ \hline
+T18                                 & 20                                 & -                                          & D1,D2,D3,D4                                      \\ \hline
+T19                                 & 15                                 & T17                                        & D1,D2,D3,D4                                      \\ \hline
+T20                                 & 15                                 & T18                                        & D1,D2,D3,D4                                      \\ \hline
+T21                                 & 7                                  & T18, T19                                   & D1,D2,D3,D4                                      \\ \hline
+T22                                 & 4                                  & T15,T19,T21                                & D1,D2,D3,D4                                      \\ \hline
+\textbf{Total}                      & \textbf{172}                       &                                            &                                                  \\ \hline
+\end{tabular}
+\end{table}
+
+
+\section{Project Table and Time-line Chart}
+\subsection{Project Schedule Time}
+\begin{table}[H]
+\centering
+\caption{Project Schedule Time Table}
+\label{tab:my-table}
+\begin{tabular}{|l|l|l|l|l|l|}
+\hline
+\multicolumn{1}{|c|}{\textbf{Test ID}} & \multicolumn{1}{c|}{\textbf{\begin{tabular}[c]{@{}c@{}}Exp. \\ Start Time\end{tabular}}} & \multicolumn{1}{c|}{\textbf{\begin{tabular}[c]{@{}c@{}}Act. \\ Start Time\end{tabular}}} & \multicolumn{1}{c|}{\textbf{\begin{tabular}[c]{@{}c@{}}Exp. \\ End Time\end{tabular}}} & \multicolumn{1}{c|}{\textbf{\begin{tabular}[c]{@{}c@{}}Act. \\ End Time\end{tabular}}} & \multicolumn{1}{c|}{\textbf{Developers}} \\ \hline
+T1                                     & 22/08/22                                                                                 & 22/08/22                                                                                 & 26/08/22                                                                               & 26/08/22                                                                               & D1,D2,D3,D4                              \\ \hline
+T2                                     & 27/08/22                                                                                 & 27/08/22                                                                                 & 02/09/22                                                                               & 02/09/22                                                                               & D1,D2,D3,D4                              \\ \hline
+T3                                     & 03/09/22                                                                                 & 03/09/22                                                                                 & 05/09/22                                                                               & 05/09/22                                                                               & D1,D2,D3,D4                              \\ \hline
+T4                                     & 06/09/22                                                                                 & 08/09/22                                                                                 & 11/09/22                                                                               & 12/09/22                                                                               & D1,D2,D3,D4                              \\ \hline
+T5                                     & 12/09/22                                                                                 & 13/09/22                                                                                 & 14/09/22                                                                               & 15/09/22                                                                               & D1,D2,D3,D4                              \\ \hline
+T6                                     & 15/09/22                                                                                 & 17/09/22                                                                                 & 24/09/22                                                                               & 26/09/22                                                                               & D1,D2,D3,D4                              \\ \hline
+T7                                     & 25/09/22                                                                                 & 27/09/22                                                                                 & 04/10/22                                                                               & 06/10/22                                                                               & D1,D2,D3,D4                              \\ \hline
+T8                                     & 05/10/22                                                                                 & 07/10/22                                                                                 & 10/10/22                                                                               & 12/10/22                                                                               & D1,D2,D3,D4                              \\ \hline
+T9                                     & 11/10/22                                                                                 & 13/10/22                                                                                 & 14/10/22                                                                               & 16/10/22                                                                               & D1,D2,D3,D4                              \\ \hline
+T10                                    & 15/10/22                                                                                 & 17/10/22                                                                                 & 17/10/22                                                                               & 19/10/22                                                                               & D1,D2,D3,D4                              \\ \hline
+T11                                    & 18/10/22                                                                                 & 20/10/22                                                                                 & 21/10/22                                                                               & 23/10/22                                                                               & D1,D2,D3,D4                              \\ \hline
+T12                                    & 31/10/22                                                                                 & 31/10/22                                                                                 & 03/11/22                                                                               & 03/11/22                                                                               & D1,D2,D3,D4                              \\ \hline
+T13                                    & 04/11/22                                                                                 & 04/11/22                                                                                 & 08/11/22                                                                               & 08/11/22                                                                               & D1,D2,D3,D4                              \\ \hline
+T14                                    & 09/11/22                                                                                 & 09/11/22                                                                                 & 14/11/22                                                                               & 14/11/22                                                                               & D1,D2,D3,D4                              \\ \hline
+T15                                    & 15/11/22                                                                                 & 15/11/22                                                                                 & 29/11/22                                                                               & 29/11/22                                                                               & D1,D2,D3,D4                              \\ \hline
+T16                                    & 27/01/23                                                                                 & 27/01/23                                                                                 & 10/02/23                                                                               & 10/02/23                                                                               & D1,D2,D3,D4                              \\ \hline
+T17                                    & 11/02/22                                                                                 & 11/02/23                                                                                 & 22/02/22                                                                               & 22/02/23                                                                               & D1,D2,D3,D4                              \\ \hline
+T18                                    & 23/02/22                                                                                 & 23/02/23                                                                                 & 17/03/23                                                                               & 17/03/23                                                                               & D1,D2,D3,D4                              \\ \hline
+T19                                    & 18/03/23                                                                                 & 18/03/23                                                                                 & 04/04/23                                                                               & 04/04/23                                                                               & D1,D2,D3,D4                              \\ \hline
+T20                                    & 05/04/23                                                                                 & 05/04/23                                                                                 & 23/04/23                                                                               & 23/04/23                                                                               & D1,D2,D3,D4                              \\ \hline
+T21                                    & 24/04/23                                                                                 & 24/04/23                                                                                 & 30/04/23                                                                               & 30/04/23                                                                               & D1,D2,D3,D4                              \\ \hline
+T22                                    & 01/05/23                                                                                 & 01/05/23                                                                                 & 05/05/23                                                                               & 05/05/23                                                                               & D1,D2,D3,D4                              \\ \hline
+\end{tabular}
+\end{table}
+
+
+\subsection{Time-Line Chart}
+Timeline chart shows the progress of project development in various phases.
+
+\begin{figure}[h!]
+\begin{center}
+	\fbox{\includegraphics[width=10cm]{6.png}}
+	\caption{ Expected Timeline Chart for Sem-1}
+\end{center}
+\end{figure}
+
+\begin{figure}[h!]
+\begin{center}
+	\fbox{\includegraphics[width=10cm]{7.jpg}}
+	\caption{ Expected Timeline Chart for Sem-2}
+\end{center}
+\end{figure}
+
+\begin{figure}[h!]
+\begin{center}
+	\fbox{\includegraphics[width=10cm]{8.jpg}}
+	\caption{ Expected Timeline Chart for Sem-2}
+\end{center}
+\end{figure}
+
+
+\vspace{5cm}
+\section{Analysis Modeling}
+The system analysis model is made up of class diagram, sequence or collaboration diagrams and state chart diagrams. Between them they constitute a logical, implementation free view of computer system that includes a detail definition of every aspect of functionality. Analysis model contains following modeling:
+
+\begin{enumerate}
+    \item Behavioral modeling.
+\item Functional modeling.
+\item Architectural modeling.
+
+\end{enumerate}
+
+Analysis modeling uses a combination of text and diagrammatic form to depict requirement for data, function and behaviour in a way that is relatively easy to understand and more important, straightforward to review for correctness, completeness and consistency.
+
+
+\subsection{Behavioral modeling}
+
+\subsubsection{Use case diagram}
+A use case involves a sequence of interactions between the motivator and the system, possibly including other actors.
+
+\begin{figure}[h!]
+\begin{center}
+	\fbox{\includegraphics[width=10cm]{9.jpg}}
+	\caption{ Use Case Diagram}
+\end{center}
+\end{figure}
+
+\clearpage
+\subsubsection{Sequence Diagram}
+A sequence diagram is a graphical view of a state that shows object interface in a time-based sequence.
+\begin{figure}[h!]
+\begin{center}
+	\fbox{\includegraphics[width=13cm]{10.jpg}}
+	\caption{Sequence Diagram}
+\end{center}
+\end{figure}
+
+\clearpage
+\subsubsection{Class Diagram}
+A Class is an Explanation of a set of objects that have the same attributes and methods Attribute.
+\begin{itemize}
+    \item Attribute
+\item Operation
+\item Relationship
+
+\end{itemize}
+
+\begin{figure}[h!]
+\begin{center}
+	\fbox{\includegraphics[width=10cm]{11.jpg}}
+	\caption{Class Diagram}
+\end{center}
+\end{figure}
+
+\subsubsection{Activity Diagram}
+Activity diagram is an important diagram to describe the dynamic aspects of the system. Activity diagram is essentially a flowchart to represent the flow from one activity to another activity.
+
+\begin{figure}[h!]
+\begin{center}
+	\fbox{\includegraphics[width=10cm]{12.jpg}}
+	\caption{Activity Diagram}
+\end{center}
+\end{figure}
+
+\subsubsection{State Chart Diagram}
+State chart Diagram shows the state machine that consists of states, transitions, events and activities. This diagram shows how the system makes the transition from one state to another state on occurrence of a particular event.
+
+\begin{figure}[h!]
+\begin{center}
+	\fbox{\includegraphics[width=10cm]{13.jpg}}
+	\caption{State Chart Diagram}
+\end{center}
+\end{figure}
+
+\clearpage
+\subsection{Functional Modeling}
+\subsubsection{Data Flow Diagram}
+Data Flow Diagram: Data flow diagram is also called Bubble Chart is a graphical technique, which is used to represent information flow, and converters are applied when data moves from input to output. DFD represents system requirements clearly and identifies modifiers that become programs in design. DFD may be further separated into different levels to show detailed information flow.
+
+\begin{figure}[h!]
+\begin{center}
+	\fbox{\includegraphics[width=10cm]{14.jpg}}
+	\caption{Data Flow Diagram level 0}
+\end{center}
+\end{figure}
+
+\begin{figure}[h!]
+\begin{center}
+	\fbox{\includegraphics[width=10cm]{15.jpg}}
+	\caption{Data Flow Diagram level 1}
+\end{center}
+\end{figure}
+
+\subsubsection{Control Flow Diagram}
+The large class of applications having following characteristics requires control flow modeling. The applications that are driven by events rather than data. The applications that produce control flow material rather than reports or Displays.
+
+\begin{figure}[h!]
+\begin{center}
+	\fbox{\includegraphics[width=10cm]{16.jpg}}
+	\caption{Data Flow Diagram level 0}
+\end{center}
+\end{figure}
+
+\begin{figure}[h!]
+\begin{center}
+	\fbox{\includegraphics[width=10cm]{17.jpg}}
+	\caption{Control Flow Diagram}
+\end{center}
+\end{figure}
+
+\subsection{Architectural Modeling}
+\subsubsection{Component Diagram}
+A Component diagram shows a set of components with their relationships. The component diagrams are useful to represent the static implementation view of a system.
+\begin{figure}[h!]
+\begin{center}
+	\fbox{\includegraphics[width=10cm]{18.jpg}}
+	\caption{Component Diagram}
+\end{center}
+\end{figure}
+
+\newpage
+\subsubsection{Deployment Diagram}
+Deployment figures are used to visualize the topology of the physical components of a system where the software components are organized. Deployment diagrams are used for describing the hardware components where software components are deployed.
+\begin{figure}[h!]
+\begin{center}
+	\fbox{\includegraphics[width=10cm]{19.jpg}}
+	\caption{Deployment Diagram}
+\end{center}
+\end{figure}
+
+\section{Mathematical Modeling}
+\subsubsection{NP-Hard Problem}
+These problems need not have any certainty on their running time. Intuitively, these are the problems that are even harder than the NP- complete problems Note that NP-hard problems do not have to be in NP, and they do not have to be decision problems. The precise definition here is that a problem X is NP- hard, if there is an NP-complete problem Y, such that Y is reducible to X in polynomial time. But since any NP- complete problem can be reduced to any other NP-complete problem in polynomial time, all NP-complete problems can be reduced to any NP-hard problem in polynomial time. Then, if there is a solution to one NP-hard problem in polynomial time, there is a solution to all NP problems in polynomial time. From the above theory we can conclude that our problem definition comes under the 'P' class.
+
+\subsubsection{Set Theory}
+Set theory is a branch of calculated logic that studies set, which informally are collections of objects. Although any type of object can be composed into a set, set theory is applied most often to objects that are appropriate to mathematics. The language of set theory can be used in the meanings of nearly all mathematical objects. 
+
+
+System representation is given as,
+$$
+\mathrm{S}=\{\mathrm{I}, \mathrm{P}, \mathrm{R}, \mathrm{O}\}
+$$
+Where,\\
+$\{I\}$ is set of all inputs given to system.\\
+$\{P\}$ is set of all processes in system.\\
+$\{R\}$ is set of rules that drives your input set.\\
+$\{\mathrm{O}\}$ is set of output expected from system.\\
+Input
+$\{\mathrm{I}\}$ is set of inputs giving to system.\\
+$$
+\mathrm{I}=\{\mathrm{I} 1\}
+$$
+Where,\\
+I1 = Required user information.\\
+\subsubsection{Process}
+$$
+\mathrm{P}=\{\mathrm{P} 1, \mathrm{P} 2, \mathrm{P} 3, \mathrm{P} 4\}
+$$
+
+
+
+Where,\\
+P1 = Taking input from user.\\
+P2 = Storing users information in database. \\
+P3 = Predicting IPL Matches Score and Win/Loss using ML algorithm.\\
+P4 = Storing result in database. 
+P5 = Display result to user.
+
+
+
+\subsubsection{Rules}
+
+$$
+R=\{R1\}
+$$
+
+Where,\\
+R1 = User must provide all the required input data.  \\
+
+\subsubsection{Output}
+$$
+\mathrm{O}=\{\mathrm{O} 1\}
+$$
+Where,\\
+O1 = Provide generated result to the user.
+
+\clearpage
+\subsection{Venn Diagram}
+A diagram representing mathematical or logical sets pictorially as circles or closed curves within an enclosing rectangle (the universal set), common elements of the sets being represented by intersections of the circles.
+\begin{figure}[h!]
+\begin{center}
+	\fbox{\includegraphics[width=10cm]{20.jpg}}
+	\caption{ Venn Diagram}
+\end{center}
+\end{figure}
+
+
+
+
+
+
+
+
+
+\chapter{RISK MANAGEMENT}
+\par Project risk management is the process of identifying, analyzing and then responding to any risk 
+that arises over the life cycle of a project to help the project remain on track and meet its goal. 
+Managing risk isn’t reactive only, it should be part of the planning process to figure out risk that 
+might happen in the project and how to control that risk if it in fact occurs. A risk is anything that 
+could potentially impact your projects timeline, performance or budget. Risks are potentialities, 
+and in a project management context, if they become realities, they then become classified as issues 
+that must be addressed. So risk
+management, then, is the process of identifying, categorizing, prioritizing and planning for risks 
+before they become issues .This article gives us ten golden rules to apply risk management 
+successfully in our project.
+\section{Risk Identification}
+\begin{itemize}
+\item{\bf Product size risk}
+
+R1: Is the development team able to decompose the required program into smaller, highly cohesive modules.
+
+R2: Are there enough development team members available relative to the size of the project.
+\item{\bf Business impact}
+
+R3: Delay in project delivery (violation in time constraints) can hamper the customer economically.
+
+R4: If system is not more efficient than the existing system, it will cause economic losses.
+\item{\bf Customer related risk}
+
+R5: User or service provider is a non-technical person; if proper guide- lines were not mentioned then it will create ambiguity.
+
+R6: If a user wants any modifications that lead to changing the entire System.
+\item{\bf Process risk}
+R7: The risk of technology errors or security incidents that disrupt or invalid processes.
+
+R8: Quality of a process itself that leads to failures. A low quality process may not properly work and may break down the system.
+
+
+
+\item{\bf Technical Risk}
+
+R9: Lack of database stability and concurrency. 
+
+R10: Module integration fails. 
+
+R11: Wrong trained data may lead to wrong results.
+\item{\bf Development Environment Related risk}
+
+R12: Lack of proper training and less knowledge of programming leads to a moderate risk. It will delay product development and deployment.
+\end{itemize}
+
+
+\section{Strategies Used to Manage Risk}
+\begin{itemize}
+    
+\item S1: Formulation and follow up of the project plan on a regular basis.
+\item S2: Keep assigned work under certain deadlines.
+\item S3: Web Development cycle should be used.
+\item S4: Regular meetings with users reduce the risk to some extent, design systems with flexibility and maintain necessary documentation for the same.
+\item S5: Re-defined software process at higher degree.
+\item S6: Proper training on required technical tools for development of projects reduces risk.
+\item S7: Make certain rules that each one the members are taking part in the design.
+\item S8: Study and understanding of project definition, programming language.
+\item S9: Take a look at model development and all its associated used software.
+\item S10: Time constraints must be followed to avoid economical risks.
+\item S11: Each and every module must be tested for its functioning.
+\item S12: After unit testing, the system must be integrated and validated accordingly.
+\item S13: Integration testing for authentication hierarchy.
+\item S14: Use of standard database technology which supports concurrency more.
+\end{itemize}
+
+
+\section{Risk Projection}
+\subsection{Preparing Risk Table}
+The risk table shown below lists all possible risks which may occur at any stage during development of a project. Table also clearly shows the impact of the risks and RMMM (Risk Mitigation Monitoring and Management) planto deal with any such risks.
+\begin{table}[H]
+\centering
+\caption{Risk Management Table}
+\label{tab:my-table}
+\begin{tabular}{|l|l|l|l|l|}
+\hline
+\multicolumn{1}{|c|}{\textbf{Risk}} & \multicolumn{1}{c|}{\textbf{Category}} & \multicolumn{1}{c|}{\textbf{Probability}} & \multicolumn{1}{c|}{\textbf{Impact}} & \multicolumn{1}{c|}{\textbf{Plan}} \\ \hline
+R1                                  & Product Size Risk                      & More                                      & High                                 & S1,S3,S4                           \\ \hline
+R2                                  & Product Size Risk                      & Less                                      & Less                                 & S4,S6,S1                           \\ \hline
+R3                                  & Business   Impact Risk                 & More                                      & High                                 & S2                                 \\ \hline
+R4                                  & Business   Impact Risk                 & More                                      & High                                 & S4                                 \\ \hline
+R5                                  & Customer   Related Risk                & More                                      & High                                 & S11,S12,S13                        \\ \hline
+R6                                  & Customer   Related Risk                & More                                      & Less                                 & S11,S12,S13                        \\ \hline
+R7                                  & Process Risk                           & More                                      & High                                 & S14                                \\ \hline
+R8                                  & Process Risk                           & More                                      & High                                 & S14                                \\ \hline
+R9                                  & Technical Risk                         & Less                                      & High                                 & S1,S6                              \\ \hline
+R10                                 & Technical Risk                         & More                                      & High                                 & S7                                 \\ \hline
+R11                                 & Development Environment   Related Risk & Less                                      & Less                                 & S4,S5,S7,S8                        \\ \hline
+R12                                 & Product Size Risk                      & More                                      & High                                 & S9,S10                             \\ \hline
+\end{tabular}
+\end{table}
+
+\section{Feasibility}
+Feasibility is defined as an evaluation or analysis of the potential impact of a proposed project.
+\begin{itemize}
+    \item Technical feasibility: - It is disturbed with specifying equipment and software that will successfully preserve the task required.
+
+\item SAT (Satisfiability): - Boolean formula is satisfiability if there exists at least one way of assigning value to its variable so as to make it true and we denote it by using
+SAT. The problem of deciding whether a given formula is satisfiability or not.
+\item Facility to produce output in given times.
+\item Response time under certain conditions.
+\item Operational Feasibility: -It is related to human organization.
+\item What changes will be brought in with the system.
+\item How organizational Structure will be distributed.
+\item What new skills are required.
+\item Economic Feasibility: -It is the most frequently used technique for evaluating the effectiveness of proposed systems. Most usually identified as cost/benefit analysis.
+
+\end{itemize}
+
+
+
+
+% \newpage
+% \section {Feasibility Study}
+% A feasibility study is an analysis that takes all of a project’s relevant factors into account including economic, technical, legal, and scheduling considerations—to ascertain the likelihood of completing the project successfully.
+% Project managers use feasibility studies to discern the pros and cons of undertaking a project before they invest a lot of time and money into it.
+% Feasibility studies also can provide a company’s management with crucial
+% information that could prevent the company from entering blindly into risky
+% businesses.
+% \subsection{Technical Feasibility}
+% \par This study takes stock of the technical resources
+% available to undertake a project from an organization’s perspective. It
+% includes ensuring that the technical resources are adequate, and the hardware and software requirements are met. Technical feasibility will also
+% include if proven technologies and methodologies exist to support the
+% proposed development.
+
+% \subsection{Cost Feasibility }
+% \par This assessment performs a cost/ benefits analysis of the project before the financial resources are allocated. This type of study gives a clear-cut idea of project credibility (viability) as well as
+% the economic benefits to the organization from the project.
+% In the proposed system, mostly software resources are utilised. Hence,
+% economic feasibility is achieved.
+% \subsection{Operational Feasibility}
+% Operational feasibility is the measure of how well a proposed system solves the problems, and takes advantage of the opportunities identified during scope definition and how it satisfies the requirements identified in the requirements analysis phase of system development.
+% \subsection{Time Feasibility}
+% Typically this means estimating how long the system will take to develop, and if it can be completed in a given time period using some methods like payback period. Time feasibility is a measure of how reasonable the project timetable is.
+
+
+
+
+
+\chapter {TECHNICAL SPECIFICATION}
+\section{Software requirement specification}
+\subsection{Operating System (OS)}
+ \begin{itemize}
+ \item Windows 10 or higher.
+ \end{itemize}
+
+ \subsection{Integrated Development Environment (IDE)}
+  \begin{itemize}
+ \item Visual Studio Code (VS Code) or any equivalent.
+ \end{itemize}
+
+ \subsection{Programming Language}
+ \begin{itemize}
+     \item Python 3.x
+ \end{itemize}
+ 
+
+\section{Hardware Requirement Specifications}
+The algorithms used in the project are computationally intensive and thus require high computing capabilities in terms of hardware. For the testing and demo purpose we will need good hardware usually found in desktop type of computers. Thus, to reduce the computation time of the project we recommend to use high performance system.
+\begin{itemize}
+    \item Hard Disk: 120 GB
+\item Ram: 2GB
+\item Processor: Intel core i5 9th Gen
+\item 64-bit CPU
+
+
+\end{itemize}
+
+
+\chapter{IMPLEMENTATION DETAILS}
+In this chapter implementation details are explained as follow:
+\subsubsection{Code of data preprocessing for IPL match win probability}
+  \begin{figure}[h!]
+    \begin{center}
+        \fbox{\includegraphics[width=13cm]{1001 code of data preprocessing.png}}
+    \end{center}
+    \end{figure}
+
+
+    \begin{figure}[h!]
+    \begin{center}
+        \fbox{\includegraphics[width=13cm]{1002.png}}
+    \end{center}
+    \end{figure}
+
+
+    \begin{figure}[h!]
+    \begin{center}
+        \fbox{\includegraphics[width=13cm]{1003.png}}
+    \end{center}
+    \end{figure}
+
+
+    \begin{figure}[h!]
+    \begin{center}
+        \fbox{\includegraphics[width=13cm]{1004.png}}
+    \end{center}
+    \end{figure}
+
+
+    \begin{figure}[h!]
+    \begin{center}
+        \fbox{\includegraphics[width=13cm]{1005.png}}
+    \end{center}
+    \end{figure}
+
+
+    \begin{figure}[h!]
+    \begin{center}
+        \fbox{\includegraphics[width=13cm]{1006.png}}
+    \end{center}
+    \end{figure}
+
+
+    \begin{figure}[h!]
+    \begin{center}
+        \fbox{\includegraphics[width=13cm]{1007.png}}
+    \end{center}
+    \end{figure}
+
+
+    \begin{figure}[h!]
+    \begin{center}
+        \fbox{\includegraphics[width=13cm]{1008.png}}
+    \end{center}
+    \end{figure}
+
+
+    \begin{figure}[h!]
+    \begin{center}
+        \fbox{\includegraphics[width=13cm]{1009.png}}
+    \end{center}
+    \end{figure}
+
+
+    \begin{figure}[h!]
+    \begin{center}
+        \fbox{\includegraphics[width=13cm]{10010.png}}
+    \end{center}
+    \end{figure}
+
+
+    \begin{figure}[h!]
+    \begin{center}
+        \fbox{\includegraphics[width=13cm]{10011.png}}
+    \end{center}
+    \end{figure}
+
+
+    \begin{figure}[h!]
+    \begin{center}
+        \fbox{\includegraphics[width=13cm]{10012.png}}
+    \end{center}
+    \end{figure}
+
+
+    \begin{figure}[h!]
+    \begin{center}
+        \fbox{\includegraphics[width=13cm]{10013.png}}
+    \end{center}
+    \end{figure}
+
+
+    \begin{figure}[h!]
+    \begin{center}
+        \fbox{\includegraphics[width=13cm]{10014.png}}
+    \end{center}
+    \end{figure}
+
+
+    \begin{figure}[h!]
+    \begin{center}
+        \fbox{\includegraphics[width=13cm]{10015.png}}
+    \end{center}
+    \end{figure}
+
+
+    \begin{figure}[h!]
+    \begin{center}
+        \fbox{\includegraphics[width=13cm]{10016.png}}
+    \end{center}
+    \end{figure}
+
+
+    \begin{figure}[h!]
+    \begin{center}
+        \fbox{\includegraphics[width=13cm]{10017.png}}
+    \end{center}
+    \end{figure}
+
+
+    \begin{figure}[h!]
+    \begin{center}
+        \fbox{\includegraphics[width=13cm]{10018.png}}
+    \end{center}
+    \end{figure}
+
+
+    \begin{figure}[h!]
+    \begin{center}
+        \fbox{\includegraphics[width=13cm]{10019.png}}
+    \end{center}
+    \end{figure}
+
+
+    \begin{figure}[h!]
+    \begin{center}
+        \fbox{\includegraphics[width=13cm]{10020.png}}
+    \end{center}
+    \end{figure}
+
+
+    \begin{figure}[h!]
+    \begin{center}
+        \fbox{\includegraphics[width=13cm]{10021.png}}
+    \end{center}
+    \end{figure}
+
+
+    \begin{figure}[h!]
+    \begin{center}
+        \fbox{\includegraphics[width=13cm]{10022.png}}
+    \end{center}
+    \end{figure}
+
+
+    \begin{figure}[h!]
+    \begin{center}
+        \fbox{\includegraphics[width=13cm]{10023.png}}
+    \end{center}
+    \end{figure}
+
+
+ 
+
+\clearpage
+\subsubsection{Main code of IPL match win probability}
+   \begin{figure}[h!]
+    \begin{center}
+        \fbox{\includegraphics[width=13cm]{10024 main code of IPL match win prediction.png}}
+    \end{center}
+    \end{figure}
+
+
+    \begin{figure}[h!]
+    \begin{center}
+        \fbox{\includegraphics[width=13cm]{10025.png}}
+    \end{center}
+    \end{figure}
+
+
+  
+
+\clearpage
+\subsubsection{Code of data preprocessing for first inning score prediction}
+  \begin{figure}[h!]
+    \begin{center}
+        \fbox{\includegraphics[width=13cm]{10026 code of data preprocessing for first inning score prediction.png}}
+    \end{center}
+    \end{figure}
+
+
+    \begin{figure}[h!]
+    \begin{center}
+        \fbox{\includegraphics[width=13cm]{10027.png}}
+    \end{center}
+    \end{figure}
+
+
+  
+\clearpage
+\subsubsection{Main code of first inning score prediction}
+  \begin{figure}[h!]
+    \begin{center}
+        \fbox{\includegraphics[width=13cm]{10028 main code of score prediction.png}}
+    \end{center}
+    \end{figure}
+
+
+    \begin{figure}[h!]
+    \begin{center}
+        \fbox{\includegraphics[width=13cm]{10029.png}}
+    \end{center}
+    \end{figure}
+
+
+    \begin{figure}[h!]
+    \begin{center}
+        \fbox{\includegraphics[width=13cm]{10030.png}}
+    \end{center}
+    \end{figure}
+
+
+
+
+ \newpage
+ \chapter{APPLICATIONS OF THE PROJECT}
+\begin{itemize}
+    \item Fantasy Sports: Many people participate in IPL fantasy leagues, where they create virtual teams and earn points based on the performance of real players in actual matches. A win prediction model can help users select the most promising players and optimize their fantasy team lineups.
+
+\item Team Management: IPL team management can benefit from win prediction models to make strategic decisions, such as team composition, player selection, and match tactics. The predictions can provide insights into the probability of winning against specific opponents or in certain conditions, enabling teams to devise effective strategies.
+
+\item Betting and Gambling: Predicting the outcome of IPL matches can be valuable for individuals interested in sports betting and gambling. By using a win prediction model, users can make informed decisions on placing bets or making wagers on IPL matches.
+
+\item Fan Engagement: IPL win prediction projects can enhance fan engagement by providing an additional element of excitement and competition. Fans can use the predictions to anticipate match outcomes, participate in prediction contests, or engage in discussions and debates with other fans.
+
+\item Broadcast and Media: Media outlets and broadcasters covering the IPL can utilize win prediction models to provide analysis and predictions to their audience. This can add an analytical aspect to their coverage and enhance viewer engagement.
+
+
+\end{itemize}
+
+
+
+
+
+\chapter{CONCLUSION \& FUTURE SCOPE}
+\section{Conclusion}
+The Proposed System is designed to predict IPL Match Score and Win/Loss Prediction by using some parameters like previous matches records, Team1, Team2, Current Score, Venue and other parameters that will help to design system. The system will predict the result of the match, means probability of winning of teams in terms of Percentage and also predict the score of the batting team. We can predict which team will win or which team will lose the match. In this Project we use machine learning algorithms like Linear regression, Rigid Regression, Lasso Regression will help to predict win /loss output and SVC, Decision Tree, Random Forest classification algorithms will help to predict the Score of the Match.
+
+
+\section{Future Scope}
+\begin{enumerate}
+    \item \textbf{Improved Accuracy:} Continued advancements in computer vision algorithms and deep learning techniques are likely to result in higher accuracy rates for IPL match win probability and score prediction.
+
+\item \textbf{Real Time win probability and prediction:} Future systems could leverage the power of real-time win probability to provide instant prediction of winning probability by connecting to real time score. We can connect our project to live servers of cricket score, so that it will give us real time score prediction and win probability without giving input manually.
+
+\item \textbf{Advanced Machine Learning Models:} As technology and computing power continue to advance, more sophisticated machine learning models can be developed to improve the accuracy of IPL match win and score predictions. Deep learning algorithms, such as recurrent neural networks (RNNs) and transformers, can be employed to capture complex patterns and dependencies in the data, leading to more precise predictions.
+
+\item \textbf{Integration of Real-Time Data:} Currently, IPL win prediction models rely primarily on historical data. However, incorporating real-time data, such as player performance, team form, weather conditions, and pitch characteristics, can enhance the accuracy of predictions. Real-time data integration can be achieved through APIs and data streaming techniques, enabling up-to-date predictions.
+
+\item \textbf{Player and Team Performance Analysis:} Predictive models can evolve to include more granular player and team performance analysis. By considering individual player statistics, recent form, playing styles, and historical performance against specific opponents, the models can provide insights into the impact of key players and potential match-ups, leading to more accurate predictions.
+
+\item \textbf{User Customization and Personalization:} Future prediction systems can offer customization and personalization options, allowing users to tailor the predictions to their preferences and specific requirements. Users can input their own weightage to different factors or adjust the model's parameters based on their domain knowledge, thereby improving the predictions' relevance and usefulness to individual users.
+
+
+\item \textbf{Enhanced Visualization and Interpretability:} Improved visualization techniques can help users better understand the predictions and the underlying factors influencing them. Interactive dashboards, charts, and graphs can be developed to present the predictions in a user-friendly manner, enabling users to explore the data, compare different scenarios, and gain valuable insights.
+ 
+
+\end{enumerate}
+
+
+
+
+
+\newpage
+\addcontentsline{toc}{chapter}{REFERENCES}
+\renewcommand\bibname{References}
+\bibliographystyle{IEEEtran}
+\begin{thebibliography}{1}
+
+\bibitem{}Shilpi Agrawal, Suraj Pal Singh, Jayash Kumar Sharma,” Predicting Results of Indian Premier League T-20 Matches using Machine Learning”, presented at the 2018 8th International Conference on Communication Systems and Network Technologies, Frontier Economics, October,2018, DOI: 10.1109/CSNT.2018.15
+\bibitem{}Kansal P, Kumar P, Arya H and Methaila A,” Player valuation in Indian premier league auction using data mining technique”, International Conference on Contemporary Computing and Informatics (IC3I), 2014,197-203.
+\bibitem{}S. Singh,” Measuring the Performance of Teams in the Indian Premier Leaguee”, American Journal of Operations Research, 2011, vol 1, No 3, pp 180-184
+\bibitem{}Kansal P, Kumar P, Arya H and Methaila A,” Player valuation in Indian premier league auction using data mining technique”, International Conference on Contemporary Computing and Informatics (IC3I), 2014,197-203.
+
+
+\end{thebibliography}
+
+
+
+
+
+
+\clearpage
+\addcontentsline{toc}{chapter}{Annexure A Weekly Assessment Report}
+\begin{center}
+    \textbf{Annexure A}\\
+    \textbf{Weekly Assessment Report}
+\end{center}
+
+\begin{figure}[h!]
+\begin{center}
+    \fbox{\includegraphics[width=12cm]{49.jpg}}
+    \caption{Weekly Assessment Report 1}
+\end{center}
+\end{figure}
+
+
+\begin{figure}[h!]
+\begin{center}
+    \fbox{\includegraphics[width=12cm]{50.jpg}}
+    \caption{Weekly Assessment Report 2}
+\end{center}
+\end{figure}
+
+
+\begin{figure}[h!]
+\begin{center}
+    \fbox{\includegraphics[width=12cm]{51.jpg}}
+    \caption{Weekly Assessment Report 3}
+\end{center}
+\end{figure}
+
+
+\begin{figure}[h!]
+\begin{center}
+    \fbox{\includegraphics[width=12cm]{52.jpg}}
+    \caption{Weekly Assessment Report 4}
+\end{center}
+\end{figure}
+
+
+\begin{figure}[h!]
+\begin{center}
+    \fbox{\includegraphics[width=12cm]{53.jpg}}
+    \caption{Weekly Assessment Report 5}
+\end{center}
+\end{figure}
+
+
+\begin{figure}[h!]
+\begin{center}
+    \fbox{\includegraphics[width=12cm]{54.jpg}}
+    \caption{Weekly Assessment Report 6}
+\end{center}
+\end{figure}
+
+
+\begin{figure}[h!]
+\begin{center}
+    \fbox{\includegraphics[width=12cm]{55.jpg}}
+    \caption{Weekly Assessment Report 7}
+\end{center}
+\end{figure}
+
+
+\begin{figure}[h!]
+\begin{center}
+    \fbox{\includegraphics[width=12cm]{56.jpg}}
+    \caption{Weekly Assessment Report 8}
+\end{center}
+\end{figure}
+
+
+
+
+\clearpage
+\addcontentsline{toc}{chapter}{Annexure B Plagiarism Report} 
+\begin{center}
+    \textbf{Annexure B}\\
+    \textbf{Plagiarism Report}
+\end{center}
+% \setlength{\floatsep}{2pt}
+\begin{figure}[h!]
+\begin{centering}
+	\includegraphics[width=14cm]{57.jpg}
+ \caption{Plagiarism Report 1}
+\end{centering}
+\end{figure}
+
+\begin{figure}[h!]
+\begin{centering}
+	\includegraphics[width=14cm]{58.jpg}
+ \caption{Plagiarism Report 2}
+\end{centering}
+\end{figure}
+
+\begin{figure}[h!]
+\begin{centering}
+	\includegraphics[width=14cm]{59.jpg}
+ \caption{Plagiarism Report 3}
+\end{centering}
+\end{figure}
+
+\clearpage
+\addcontentsline{toc}{chapter}{Annexure C Paper Publication}
+\begin{center}
+    \textbf{Annexure C}\\
+    \textbf{Paper Publication}
+\end{center}
+\begin{figure}[h!]
+\begin{center}
+	\fbox{\includegraphics[width=10cm]{60.jpg}}
+        \caption{Paper Publication - Certificate 1}
+\end{center}
+\end{figure}
+\begin{figure}[h!]
+\begin{center}
+	\fbox{\includegraphics[width=10cm]{61.jpg}}
+ \caption{Paper Publication - Certificate 2}
+\end{center}
+\end{figure}
+\begin{figure}[h!]
+\begin{center}
+	\fbox{\includegraphics[width=10cm]{62.jpg}}
+ \caption{Paper Publication - Certificate 3}
+\end{center}
+\end{figure}
+\begin{figure}[h!]
+\begin{center}
+	\fbox{\includegraphics[width=10cm]{63.jpg}}
+ \caption{Paper Publication - Certificate 4}
+\end{center}
+\end{figure}
+\begin{figure}[h!]
+\begin{center}
+	\fbox{\includegraphics[width=10cm]{64.jpg}}
+ \caption{Paper Publication - Certificate 5}
+\end{center}
+\end{figure}
+
+\clearpage
+\addcontentsline{toc}{chapter}{Annexure D Paper Competition} 
+\begin{center}
+    \textbf{Annexure D}\\
+    \textbf{Paper Competition}
+\end{center}
+\begin{figure}[h!]
+\begin{centering}
+	\rotatebox[origin=c]{90}{\includegraphics[width=11cm]{65.jpg}}
+ \caption{Project Competition: Certificate 1}
+\end{centering}
+\end{figure}
+
+\begin{figure}[h!]
+\begin{centering}
+	\rotatebox[origin=c]{90}{\includegraphics[width=11cm]{66.jpg}}
+ \caption{Project Competition: Certificate 2}
+\end{centering}
+\end{figure}
+
+\begin{figure}[h!]
+\begin{centering}
+	\rotatebox[origin=c]{90}{\includegraphics[width=11cm]{67.jpg}}
+ \caption{Project Competition: Certificate 3}
+\end{centering}
+\end{figure}
+
+\begin{figure}[h!]
+\begin{centering}
+	\rotatebox[origin=c]{90}{\includegraphics[width=11cm]{68.jpg}}
+ \caption{Project Competition: Certificate 4}
+\end{centering}
+\end{figure}
+
+
+
+
+
+
+\end{document}
+source.txt
+Displaying source.txt.
