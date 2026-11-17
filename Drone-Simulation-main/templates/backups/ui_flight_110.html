@@ -1,0 +1,985 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>⚡ AeroDrone Pro — Autonomous Quadcopter Simulation & Mission Deck</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Orbitron:wght@500;700;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        :root {
+            --bg-primary: #070a12;
+            --bg-secondary: #0d1322;
+            --bg-card: rgba(16, 24, 40, 0.75);
+            --bg-card-hover: rgba(22, 34, 58, 0.85);
+            --border-glow: rgba(0, 240, 255, 0.25);
+            --border-subtle: rgba(255, 255, 255, 0.08);
+            --accent-cyan: #00f0ff;
+            --accent-green: #00ff9d;
+            --accent-red: #ff3366;
+            --accent-orange: #ff9900;
+            --accent-purple: #9d4edd;
+            --text-main: #f0f6fc;
+            --text-muted: #8b9bb4;
+            --font-display: 'Orbitron', sans-serif;
+            --font-body: 'Inter', sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-primary);
+            background-image: 
+                radial-gradient(circle at 15% 15%, rgba(0, 240, 255, 0.08) 0%, transparent 40%),
+                radial-gradient(circle at 85% 85%, rgba(157, 78, 221, 0.08) 0%, transparent 40%),
+                linear-gradient(180deg, #070a12 0%, #0a101d 100%);
+            min-height: 100vh;
+            color: var(--text-main);
+            font-family: var(--font-body);
+            overflow-x: hidden;
+        }
+
+        /* Top Navigation Header */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 18px 36px;
+            background: rgba(10, 16, 29, 0.85);
+            backdrop-filter: blur(16px);
+            border-bottom: 1px solid var(--border-glow);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .brand-icon {
+            width: 44px;
+            height: 44px;
+            background: linear-gradient(135deg, var(--accent-cyan), #0077ff);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            color: #000;
+            box-shadow: 0 0 20px rgba(0, 240, 255, 0.5);
+            animation: pulse-glow 3s infinite alternate;
+        }
+
+        @keyframes pulse-glow {
+            0% { box-shadow: 0 0 15px rgba(0, 240, 255, 0.4); }
+            100% { box-shadow: 0 0 28px rgba(0, 240, 255, 0.8); }
+        }
+
+        .brand-text h1 {
+            font-family: var(--font-display);
+            font-size: 1.35rem;
+            letter-spacing: 2px;
+            background: linear-gradient(90deg, #ffffff, var(--accent-cyan));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .brand-text p {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+
+        .header-stats {
+            display: flex;
+            gap: 20px;
+            align-items: center;
+        }
+
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 16px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border-subtle);
+        }
+
+        .status-dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: var(--text-muted);
+        }
+
+        .status-badge.online .status-dot {
+            background: var(--accent-green);
+            box-shadow: 0 0 10px var(--accent-green);
+        }
+
+        .status-badge.running .status-dot {
+            background: var(--accent-cyan);
+            box-shadow: 0 0 12px var(--accent-cyan);
+            animation: blink 1s infinite;
+        }
+
+        @keyframes blink {
+            50% { opacity: 0.3; }
+        }
+
+        /* Main Container */
+        .dashboard-container {
+            max-width: 1540px;
+            margin: 0 auto;
+            padding: 28px 32px;
+            display: grid;
+            grid-template-columns: 1fr 420px;
+            gap: 24px;
+        }
+
+        @media (max-width: 1200px) {
+            .dashboard-container {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Cards */
+        .glass-card {
+            background: var(--bg-card);
+            backdrop-filter: blur(14px);
+            border: 1px solid var(--border-subtle);
+            border-radius: 18px;
+            padding: 24px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .glass-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--border-glow), transparent);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .card-title {
+            font-family: var(--font-display);
+            font-size: 1.05rem;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            letter-spacing: 1px;
+        }
+
+        .card-title i {
+            color: var(--accent-cyan);
+        }
+
+        /* 3D Viewport Area */
+        #viewer-container {
+            width: 100%;
+            height: 480px;
+            border-radius: 14px;
+            overflow: hidden;
+            background: radial-gradient(circle at center, #101c30 0%, #060913 100%);
+            position: relative;
+            border: 1px solid rgba(0, 240, 255, 0.2);
+        }
+
+        #webgl-canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        .viewer-overlay {
+            position: absolute;
+            bottom: 16px;
+            left: 16px;
+            right: 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            pointer-events: none;
+        }
+
+        .viewer-badge {
+            background: rgba(7, 10, 18, 0.85);
+            backdrop-filter: blur(8px);
+            border: 1px solid var(--border-glow);
+            padding: 6px 14px;
+            border-radius: 8px;
+            font-size: 0.75rem;
+            font-family: var(--font-mono);
+            color: var(--accent-cyan);
+            pointer-events: auto;
+        }
+
+        .viewer-controls-hint {
+            background: rgba(7, 10, 18, 0.8);
+            border: 1px solid var(--border-subtle);
+            padding: 6px 14px;
+            border-radius: 8px;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        /* Gallery Section */
+        .gallery-grid {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 12px;
+            margin-top: 16px;
+        }
+
+        @media (max-width: 768px) {
+            .gallery-grid {
+                grid-template-columns: repeat(3, 1fr);
+            }
+        }
+
+        .gallery-thumb {
+            position: relative;
+            border-radius: 10px;
+            overflow: hidden;
+            border: 1px solid var(--border-subtle);
+            background: #000;
+            aspect-ratio: 4/3;
+            cursor: pointer;
+            transition: all 0.25s ease;
+        }
+
+        .gallery-thumb img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.3s ease;
+        }
+
+        .gallery-thumb:hover {
+            border-color: var(--accent-cyan);
+            box-shadow: 0 0 14px rgba(0, 240, 255, 0.4);
+        }
+
+        .gallery-thumb:hover img {
+            transform: scale(1.08);
+        }
+
+        .gallery-thumb-label {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            padding: 3px 6px;
+            background: rgba(0, 0, 0, 0.75);
+            font-size: 0.68rem;
+            text-align: center;
+            font-weight: 600;
+            color: var(--text-main);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        /* Telemetry HUD Grid */
+        .telemetry-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 14px;
+            margin-top: 20px;
+        }
+
+        @media (max-width: 900px) {
+            .telemetry-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        .telemetry-card {
+            background: rgba(9, 14, 26, 0.65);
+            border: 1px solid var(--border-subtle);
+            border-radius: 12px;
+            padding: 14px;
+            position: relative;
+        }
+
+        .telemetry-label {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-bottom: 6px;
+        }
+
+        .telemetry-val {
+            font-family: var(--font-mono);
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: #fff;
+        }
+
+        .telemetry-val span {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            font-weight: 400;
+            margin-left: 4px;
+        }
+
+        /* Right Sidebar Controls */
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .btn-launch {
+            width: 100%;
+            padding: 16px;
+            border-radius: 14px;
+            font-family: var(--font-display);
+            font-size: 1rem;
+            font-weight: 700;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            cursor: pointer;
+            border: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .btn-start {
+            background: linear-gradient(135deg, #00ff9d 0%, #00b4d8 100%);
+            color: #05141b;
+            box-shadow: 0 0 25px rgba(0, 255, 157, 0.4);
+        }
+
+        .btn-start:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 0 35px rgba(0, 255, 157, 0.7);
+        }
+
+        .btn-stop {
+            background: linear-gradient(135deg, #ff3366 0%, #c1121f 100%);
+            color: #fff;
+            box-shadow: 0 0 25px rgba(255, 51, 102, 0.3);
+            margin-top: 12px;
+        }
+
+        .btn-stop:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 0 35px rgba(255, 51, 102, 0.6);
+        }
+
+        .btn-launch:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+            filter: grayscale(0.8);
+            transform: none;
+            box-shadow: none;
+        }
+
+        /* Keybind list */
+        .keybind-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .keybind-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.85rem;
+            padding: 7px 10px;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.04);
+        }
+
+        .key-badge {
+            background: #19253d;
+            border: 1px solid var(--border-glow);
+            color: var(--accent-cyan);
+            padding: 3px 8px;
+            border-radius: 6px;
+            font-family: var(--font-mono);
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        /* Terminal Console */
+        .terminal-box {
+            background: #04070d;
+            border: 1px solid var(--border-subtle);
+            border-radius: 12px;
+            padding: 14px;
+            height: 240px;
+            overflow-y: auto;
+            font-family: var(--font-mono);
+            font-size: 0.8rem;
+            color: #38ef7d;
+            line-height: 1.5;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .terminal-line {
+            word-break: break-all;
+        }
+
+        .terminal-line .timestamp {
+            color: #52637a;
+            margin-right: 8px;
+        }
+
+        .terminal-line.err {
+            color: #ff4d6d;
+        }
+
+        .terminal-line.info {
+            color: var(--accent-cyan);
+        }
+
+        /* Modal for Full Image View */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(10px);
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-content {
+            max-width: 80%;
+            max-height: 80%;
+            border-radius: 14px;
+            border: 1px solid var(--border-glow);
+            box-shadow: 0 0 50px rgba(0, 240, 255, 0.4);
+        }
+
+        .modal-close {
+            position: absolute;
+            top: 25px;
+            right: 35px;
+            color: #fff;
+            font-size: 35px;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+
+        .modal-close:hover {
+            color: var(--accent-cyan);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Top Header -->
+    <header>
+        <div class="brand">
+            <div class="brand-icon">
+                <i class="fa-solid fa-helicopter"></i>
+            </div>
+            <div class="brand-text">
+                <h1>AERODRONE SIMULATOR</h1>
+                <p>High-Fidelity 3D Drone Flight Dynamics & Mission Control</p>
+            </div>
+        </div>
+
+        <div class="header-stats">
+            <div id="statusBadge" class="status-badge online">
+                <div class="status-dot"></div>
+                <span id="statusText">System Ready</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Dashboard Grid -->
+    <div class="dashboard-container">
+        
+        <!-- Left Column: 3D Model Viewer & Visuals -->
+        <div style="display: flex; flex-direction: column; gap: 24px;">
+            
+            <!-- 3D Drone Model Canvas Card -->
+            <div class="glass-card">
+                <div class="card-header">
+                    <div class="card-title">
+                        <i class="fa-solid fa-cube"></i>
+                        <span>3D Interactive Drone CAD Visualizer</span>
+                    </div>
+                    <div class="viewer-badge" id="renderBadge">
+                        <i class="fa-solid fa-microchip"></i> Three.js WebGL Engine
+                    </div>
+                </div>
+
+                <div id="viewer-container">
+                    <canvas id="webgl-canvas"></canvas>
+                    <div class="viewer-overlay">
+                        <div class="viewer-badge">
+                            <i class="fa-solid fa-arrows-rotate"></i> Model: Custom Quadcopter Pro
+                        </div>
+                        <div class="viewer-controls-hint">
+                            <i class="fa-solid fa-hand-pointer"></i> Drag to Orbit | Scroll to Zoom | Right Click to Pan
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Drone Views Photo Gallery -->
+                <div style="margin-top: 20px;">
+                    <div class="card-title" style="font-size: 0.95rem; margin-bottom: 12px;">
+                        <i class="fa-solid fa-camera"></i>
+                        <span>Multi-Angle Structural Photogrammetry</span>
+                    </div>
+                    <div class="gallery-grid">
+                        <div class="gallery-thumb" onclick="openModal('/static/images/drone_front.jpg')">
+                            <img src="/static/images/drone_front.jpg" alt="Front View" onerror="this.src='https://via.placeholder.com/200x150?text=Front+View'">
+                            <div class="gallery-thumb-label">Front View</div>
+                        </div>
+                        <div class="gallery-thumb" onclick="openModal('/static/images/drone_top.jpg')">
+                            <img src="/static/images/drone_top.jpg" alt="Top View" onerror="this.src='https://via.placeholder.com/200x150?text=Top+View'">
+                            <div class="gallery-thumb-label">Top View</div>
+                        </div>
+                        <div class="gallery-thumb" onclick="openModal('/static/images/drone_back.jpg')">
+                            <img src="/static/images/drone_back.jpg" alt="Back View" onerror="this.src='https://via.placeholder.com/200x150?text=Back+View'">
+                            <div class="gallery-thumb-label">Back View</div>
+                        </div>
+                        <div class="gallery-thumb" onclick="openModal('/static/images/drone_left.jpg')">
+                            <img src="/static/images/drone_left.jpg" alt="Left View" onerror="this.src='https://via.placeholder.com/200x150?text=Left+View'">
+                            <div class="gallery-thumb-label">Left View</div>
+                        </div>
+                        <div class="gallery-thumb" onclick="openModal('/static/images/drone_right.jpg')">
+                            <img src="/static/images/drone_right.jpg" alt="Right View" onerror="this.src='https://via.placeholder.com/200x150?text=Right+View'">
+                            <div class="gallery-thumb-label">Right View</div>
+                        </div>
+                        <div class="gallery-thumb" onclick="openModal('/static/images/drone_bottom.jpg')">
+                            <img src="/static/images/drone_bottom.jpg" alt="Bottom View" onerror="this.src='https://via.placeholder.com/200x150?text=Bottom+View'">
+                            <div class="gallery-thumb-label">Bottom View</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Flight Dynamics Telemetry HUD Preview -->
+                <div class="telemetry-grid">
+                    <div class="telemetry-card">
+                        <div class="telemetry-label"><i class="fa-solid fa-weight-hanging"></i> Quad Mass</div>
+                        <div class="telemetry-val">1.60 <span>kg</span></div>
+                    </div>
+                    <div class="telemetry-card">
+                        <div class="telemetry-label"><i class="fa-solid fa-gauge-high"></i> Max Thrust</div>
+                        <div class="telemetry-val">40.0 <span>N</span></div>
+                    </div>
+                    <div class="telemetry-card">
+                        <div class="telemetry-label"><i class="fa-solid fa-bolt"></i> Max Alt Rate</div>
+                        <div class="telemetry-val">6.0 <span>m/s</span></div>
+                    </div>
+                    <div class="telemetry-card">
+                        <div class="telemetry-label"><i class="fa-solid fa-wind"></i> Aerodynamic Drag</div>
+                        <div class="telemetry-val">0.80 <span>coeff</span></div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Right Column: Control Center & Live Logs -->
+        <div class="sidebar">
+
+            <!-- Mission Launcher Card -->
+            <div class="glass-card">
+                <div class="card-header">
+                    <div class="card-title">
+                        <i class="fa-solid fa-gamepad"></i>
+                        <span>Flight Control Deck</span>
+                    </div>
+                </div>
+
+                <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 18px; line-height: 1.4;">
+                    Clicking <strong style="color: var(--accent-green);">Launch 3D Flight</strong> starts the OpenGL physics simulation engine in a dedicated interactive window.
+                </p>
+
+                <button id="startBtn" class="btn-launch btn-start">
+                    <i class="fa-solid fa-play"></i> Launch 3D Flight
+                </button>
+
+                <button id="stopBtn" class="btn-launch btn-stop" disabled>
+                    <i class="fa-solid fa-stop"></i> Terminate Simulation
+                </button>
+            </div>
+
+            <!-- Keybinding Guide Card -->
+            <div class="glass-card">
+                <div class="card-header">
+                    <div class="card-title">
+                        <i class="fa-solid fa-keyboard"></i>
+                        <span>Flight Controls</span>
+                    </div>
+                </div>
+
+                <div class="keybind-list">
+                    <div class="keybind-item">
+                        <span>Toggle Flight Active</span>
+                        <span class="key-badge">Enter</span>
+                    </div>
+                    <div class="keybind-item">
+                        <span>Throttle Up (Ascend)</span>
+                        <span class="key-badge">Space</span>
+                    </div>
+                    <div class="keybind-item">
+                        <span>Throttle Down (Descend)</span>
+                        <span class="key-badge">Shift</span>
+                    </div>
+                    <div class="keybind-item">
+                        <span>Pitch (Forward / Back)</span>
+                        <span class="key-badge">A / D</span>
+                    </div>
+                    <div class="keybind-item">
+                        <span>Roll (Bank Left / Right)</span>
+                        <span class="key-badge">W / S</span>
+                    </div>
+                    <div class="keybind-item">
+                        <span>Yaw (Rotate Left / Right)</span>
+                        <span class="key-badge">Q / E</span>
+                    </div>
+                    <div class="keybind-item">
+                        <span>Orbit / Rotate Camera</span>
+                        <span class="key-badge">Mouse Drag / Arrows</span>
+                    </div>
+                    <div class="keybind-item">
+                        <span>Reset Drone Position</span>
+                        <span class="key-badge">R</span>
+                    </div>
+                    <div class="keybind-item">
+                        <span>Toggle Wind Gusts</span>
+                        <span class="key-badge">G</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Live Simulation Terminal Stream -->
+            <div class="glass-card">
+                <div class="card-header">
+                    <div class="card-title" style="font-size: 0.95rem;">
+                        <i class="fa-solid fa-terminal"></i>
+                        <span>Simulation Telemetry Stream</span>
+                    </div>
+                    <button onclick="clearTerminal()" style="background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 0.75rem;">
+                        <i class="fa-solid fa-eraser"></i> Clear
+                    </button>
+                </div>
+
+                <div id="output" class="terminal-box">
+                    <div class="terminal-line info">
+                        <span class="timestamp">[SYSTEM]</span> Dashboard connected. Ready to simulate.
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- Image Fullscreen Modal -->
+    <div id="imageModal" class="modal" onclick="closeModal()">
+        <span class="modal-close">&times;</span>
+        <img class="modal-content" id="modalImg">
+    </div>
+
+    <!-- Three.js and OBJLoader -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/OBJLoader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <!-- Socket.IO -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.min.js"></script>
+
+    <script>
+        // ================= Three.js Interactive 3D Drone Visualizer =================
+        const container = document.getElementById('viewer-container');
+        const canvas = document.getElementById('webgl-canvas');
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0a101d);
+        scene.fog = new THREE.FogExp2(0x0a101d, 0.04);
+
+        const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 1000);
+        camera.position.set(4, 3, 5);
+
+        const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
+        renderer.setSize(container.clientWidth, container.clientHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.maxDistance = 15;
+        controls.minDistance = 1.5;
+
+        // Lighting
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+        scene.add(ambientLight);
+
+        const dirLight = new THREE.DirectionalLight(0x00f0ff, 1.2);
+        dirLight.position.set(5, 10, 7);
+        scene.add(dirLight);
+
+        const backLight = new THREE.DirectionalLight(0x9d4edd, 0.8);
+        backLight.position.set(-5, -5, -5);
+        scene.add(backLight);
+
+        // Ground Grid
+        const gridHelper = new THREE.GridHelper(20, 20, 0x00f0ff, 0x1f2e4d);
+        gridHelper.position.y = -1.2;
+        scene.add(gridHelper);
+
+        let droneGroup = new THREE.Group();
+        scene.add(droneGroup);
+
+        // Try Loading OBJ model
+        const objLoader = new THREE.OBJLoader();
+        objLoader.load(
+            '/Models/drone_costum.obj',
+            function (object) {
+                // Apply metallic cyber material
+                const droneMaterial = new THREE.MeshStandardMaterial({
+                    color: 0x223344,
+                    metalness: 0.8,
+                    roughness: 0.25,
+                    wireframe: false
+                });
+
+                object.traverse(function (child) {
+                    if (child.isMesh) {
+                        child.material = droneMaterial;
+                    }
+                });
+
+                // Compute bounding box to normalize size
+                const box = new THREE.Box3().setFromObject(object);
+                const size = box.getSize(new THREE.Vector3());
+                const center = box.getCenter(new THREE.Vector3());
+                object.position.sub(center);
+
+                const maxDim = Math.max(size.x, size.y, size.z);
+                const scale = 2.5 / (maxDim || 1);
+                object.scale.set(scale, scale, scale);
+
+                droneGroup.add(object);
+                appendOutput("Loaded 3D Custom Drone OBJ geometry successfully.");
+            },
+            function (xhr) {
+                // progress
+            },
+            function (error) {
+                console.warn("Could not load OBJ directly, building procedural high-detail quadcopter model.", error);
+                buildProceduralDrone();
+            }
+        );
+
+        function buildProceduralDrone() {
+            // High-detail procedural quadcopter
+            const bodyMat = new THREE.MeshStandardMaterial({ color: 0x1a2639, metalness: 0.9, roughness: 0.2 });
+            const armMat = new THREE.MeshStandardMaterial({ color: 0x00f0ff, metalness: 0.6, roughness: 0.3 });
+            const rotorMat = new THREE.MeshStandardMaterial({ color: 0xff3366, metalness: 0.5, roughness: 0.5, transparent: true, opacity: 0.7 });
+
+            // Center Body
+            const bodyGeom = new THREE.BoxGeometry(0.8, 0.25, 0.8);
+            const bodyMesh = new THREE.Mesh(bodyGeom, bodyMat);
+            droneGroup.add(bodyMesh);
+
+            // Front indicator
+            const frontGeom = new THREE.CylinderGeometry(0.08, 0.08, 0.3, 16);
+            const frontMesh = new THREE.Mesh(frontGeom, armMat);
+            frontMesh.rotation.x = Math.PI / 2;
+            frontMesh.position.set(0, 0, 0.45);
+            droneGroup.add(frontMesh);
+
+            // Arms & Rotors
+            const armPositions = [
+                { x: 0.7, z: 0.7 },
+                { x: -0.7, z: 0.7 },
+                { x: -0.7, z: -0.7 },
+                { x: 0.7, z: -0.7 }
+            ];
+
+            armPositions.forEach(pos => {
+                const armGeom = new THREE.CylinderGeometry(0.04, 0.04, 1.0, 8);
+                const arm = new THREE.Mesh(armGeom, armMat);
+                arm.position.set(pos.x / 2, 0, pos.z / 2);
+                arm.lookAt(pos.x, 0, pos.z);
+                arm.rotateX(Math.PI / 2);
+                droneGroup.add(arm);
+
+                // Motor
+                const motorGeom = new THREE.CylinderGeometry(0.12, 0.12, 0.15, 16);
+                const motor = new THREE.Mesh(motorGeom, bodyMat);
+                motor.position.set(pos.x, 0.08, pos.z);
+                droneGroup.add(motor);
+
+                // Rotor blade
+                const rotorGeom = new THREE.CylinderGeometry(0.45, 0.45, 0.02, 16);
+                const rotor = new THREE.Mesh(rotorGeom, rotorMat);
+                rotor.position.set(pos.x, 0.16, pos.z);
+                droneGroup.add(rotor);
+            });
+        }
+
+        // Animation Loop
+        let clock = new THREE.Clock();
+        function animate() {
+            requestAnimationFrame(animate);
+            const elapsedTime = clock.getElapsedTime();
+
+            if (droneGroup) {
+                droneGroup.rotation.y = elapsedTime * 0.4;
+                droneGroup.position.y = Math.sin(elapsedTime * 2) * 0.08;
+            }
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+        animate();
+
+        window.addEventListener('resize', () => {
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        });
+
+        // ================= Socket.IO & Simulation Backend Controls =================
+        const socket = io();
+        const startBtn = document.getElementById("startBtn");
+        const stopBtn = document.getElementById("stopBtn");
+        const outputDiv = document.getElementById("output");
+        const statusBadge = document.getElementById("statusBadge");
+        const statusText = document.getElementById("statusText");
+
+        socket.on("connect", () => {
+            appendOutput("Connected to Python Flask-SocketIO backend.", "info");
+            socket.emit("get_status");
+        });
+
+        startBtn.addEventListener("click", () => {
+            socket.emit("start_simulation");
+            startBtn.disabled = true;
+            stopBtn.disabled = false;
+            setRunningState(true);
+            appendOutput("Initializing 3D Simulation engine and launching window...", "info");
+        });
+
+        stopBtn.addEventListener("click", () => {
+            socket.emit("stop_simulation");
+            stopBtn.disabled = true;
+            appendOutput("Halting simulation process...", "info");
+        });
+
+        socket.on("simulation_status", (data) => {
+            if (data.status === "started" || data.status === "running") {
+                setRunningState(true);
+                startBtn.disabled = true;
+                stopBtn.disabled = false;
+                appendOutput("Simulation active [Status: " + data.status + "]", "info");
+            } else if (data.status === "stopped") {
+                setRunningState(false);
+                startBtn.disabled = false;
+                stopBtn.disabled = true;
+                appendOutput("Simulation terminated.", "info");
+            } else if (data.status === "already_running") {
+                setRunningState(true);
+                startBtn.disabled = true;
+                stopBtn.disabled = false;
+                appendOutput("Simulation process is currently running.", "info");
+            } else if (data.status === "error") {
+                setRunningState(false);
+                startBtn.disabled = false;
+                stopBtn.disabled = true;
+                appendOutput("Error launching simulation: " + data.message, "err");
+            }
+        });
+
+        socket.on("simulation_output", (data) => {
+            appendOutput(data.data);
+        });
+
+        function setRunningState(running) {
+            if (running) {
+                statusBadge.className = "status-badge running";
+                statusText.textContent = "Simulation Running";
+            } else {
+                statusBadge.className = "status-badge online";
+                statusText.textContent = "System Ready";
+            }
+        }
+
+        function appendOutput(text, type = "normal") {
+            const line = document.createElement("div");
+            line.className = "terminal-line " + type;
+            const timeStr = new Date().toLocaleTimeString();
+            line.innerHTML = `<span class="timestamp">[${timeStr}]</span> ${escapeHtml(text)}`;
+            outputDiv.appendChild(line);
+            outputDiv.scrollTop = outputDiv.scrollHeight;
+        }
+
+        function clearTerminal() {
+            outputDiv.innerHTML = '<div class="terminal-line info"><span class="timestamp">[SYSTEM]</span> Console cleared.</div>';
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // ================= Gallery Modal =================
+        function openModal(imgSrc) {
+            const modal = document.getElementById("imageModal");
+            const modalImg = document.getElementById("modalImg");
+            modal.style.display = "flex";
+            modalImg.src = imgSrc;
+        }
+
+        function closeModal() {
+            document.getElementById("imageModal").style.display = "none";
+        }
+    </script>
+</body>
+</html>

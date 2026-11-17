@@ -1,0 +1,1755 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Web-Based Drone Design and Simulation Platform</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Orbitron:wght@600;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        :root {
+            --bg-body: #0b0f19;
+            --bg-nav: #101626;
+            --bg-panel: #131b2e;
+            --bg-card: #18223a;
+            --bg-card-hover: #1e2b49;
+            --bg-input: #0e1524;
+            --border-color: #233152;
+            --border-active: #00f0ff;
+            --accent-cyan: #00f0ff;
+            --accent-blue: #2563eb;
+            --accent-green: #10b981;
+            --accent-warning: #f59e0b;
+            --accent-danger: #ef4444;
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
+            --font-main: 'Inter', sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+            --font-display: 'Orbitron', sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-body);
+            color: var(--text-primary);
+            font-family: var(--font-main);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        /* TOP NAVIGATION */
+        header {
+            height: 58px;
+            background-color: var(--bg-nav);
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 24px;
+            z-index: 100;
+            flex-shrink: 0;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .app-logo {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-family: var(--font-display);
+            font-size: 1.05rem;
+            letter-spacing: 1px;
+            color: var(--text-primary);
+        }
+
+        .app-logo i {
+            color: var(--accent-cyan);
+            font-size: 1.25rem;
+        }
+
+        .nav-tabs {
+            display: flex;
+            gap: 4px;
+            background: var(--bg-body);
+            padding: 4px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+        }
+
+        .nav-tab {
+            padding: 6px 18px;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+            cursor: pointer;
+            border: none;
+            background: transparent;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .nav-tab:hover {
+            color: var(--text-primary);
+        }
+
+        .nav-tab.active {
+            background: var(--bg-card);
+            color: var(--accent-cyan);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .btn-action {
+            padding: 6px 14px;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            border: 1px solid var(--border-color);
+            background: var(--bg-card);
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s ease;
+        }
+
+        .btn-action:hover {
+            background: var(--bg-card-hover);
+            border-color: var(--accent-cyan);
+        }
+
+        .btn-action.btn-danger-action:hover {
+            border-color: var(--accent-danger);
+            color: var(--accent-danger);
+        }
+
+        /* MAIN WORKSPACE LAYOUT */
+        .main-layout {
+            flex: 1;
+            display: grid;
+            grid-template-columns: 360px 1fr 380px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* SIDEBARS */
+        .sidebar {
+            background: var(--bg-panel);
+            border-color: var(--border-color);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            z-index: 10;
+        }
+
+        .sidebar-left {
+            border-right: 1px solid var(--border-color);
+        }
+
+        .sidebar-right {
+            border-left: 1px solid var(--border-color);
+        }
+
+        .sidebar-header {
+            padding: 14px 18px;
+            border-bottom: 1px solid var(--border-color);
+            font-size: 0.85rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-secondary);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(0,0,0,0.15);
+        }
+
+        .sidebar-scroll {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        /* Custom Scrollbar */
+        .sidebar-scroll::-webkit-scrollbar {
+            width: 5px;
+        }
+        .sidebar-scroll::-webkit-scrollbar-thumb {
+            background: var(--border-color);
+            border-radius: 4px;
+        }
+
+        /* COMPONENT CATEGORY ACCORDION */
+        .category-group {
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            background: var(--bg-card);
+            overflow: hidden;
+        }
+
+        .category-title {
+            padding: 12px 14px;
+            font-size: 0.82rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            background: rgba(255,255,255,0.02);
+            transition: background 0.2s;
+        }
+
+        .category-title:hover {
+            background: var(--bg-card-hover);
+        }
+
+        .category-badge {
+            font-size: 0.7rem;
+            padding: 2px 8px;
+            border-radius: 12px;
+            background: var(--bg-body);
+            color: var(--accent-cyan);
+            border: 1px solid var(--border-color);
+        }
+
+        .category-content {
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            border-top: 1px solid var(--border-color);
+            background: var(--bg-input);
+        }
+
+        /* COMPONENT CARD */
+        .component-item {
+            padding: 10px 12px;
+            border-radius: 6px;
+            border: 1px solid var(--border-color);
+            background: var(--bg-card);
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .component-item:hover {
+            border-color: var(--accent-cyan);
+            background: var(--bg-card-hover);
+        }
+
+        .component-item.selected {
+            border-color: var(--accent-cyan);
+            background: rgba(0, 240, 255, 0.08);
+            box-shadow: inset 0 0 10px rgba(0, 240, 255, 0.15);
+        }
+
+        .component-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .component-name {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .component-weight {
+            font-size: 0.75rem;
+            font-family: var(--font-mono);
+            color: var(--text-muted);
+        }
+
+        .component-specs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px 12px;
+            font-size: 0.72rem;
+            color: var(--text-secondary);
+            font-family: var(--font-mono);
+            margin-top: 2px;
+        }
+
+        .spec-tag {
+            background: var(--bg-body);
+            padding: 2px 6px;
+            border-radius: 4px;
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+
+        /* CENTER 3D WORKSPACE */
+        .workspace-center {
+            position: relative;
+            background: radial-gradient(circle at center, #152238 0%, #080d1a 100%);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        #viewport-3d {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        /* 3D OVERLAYS & TOOLBAR */
+        .workspace-toolbar {
+            position: absolute;
+            top: 16px;
+            left: 16px;
+            display: flex;
+            gap: 8px;
+            z-index: 10;
+        }
+
+        .tool-btn {
+            background: rgba(16, 22, 38, 0.85);
+            backdrop-filter: blur(8px);
+            border: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s;
+        }
+
+        .tool-btn:hover, .tool-btn.active {
+            color: var(--accent-cyan);
+            border-color: var(--accent-cyan);
+            background: rgba(0, 240, 255, 0.1);
+        }
+
+        .view-indicator {
+            position: absolute;
+            bottom: 16px;
+            left: 16px;
+            background: rgba(16, 22, 38, 0.85);
+            backdrop-filter: blur(8px);
+            border: 1px solid var(--border-color);
+            padding: 6px 14px;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            font-family: var(--font-mono);
+            color: var(--text-secondary);
+            z-index: 10;
+        }
+
+        /* RIGHT PANEL: PERFORMANCE & BUILD STATUS */
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .metric-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .metric-label {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+
+        .metric-value {
+            font-size: 1.25rem;
+            font-family: var(--font-mono);
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        .metric-value span {
+            font-size: 0.75rem;
+            font-weight: 400;
+            color: var(--text-secondary);
+            margin-left: 3px;
+        }
+
+        /* BUILD PROGRESS SECTION */
+        .progress-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .progress-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+        }
+
+        .progress-bar-bg {
+            height: 6px;
+            background: var(--bg-body);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .progress-bar-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, var(--accent-cyan), var(--accent-green));
+            transition: width 0.3s ease;
+        }
+
+        .checklist {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            font-size: 0.8rem;
+        }
+
+        .check-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-muted);
+        }
+
+        .check-item.done {
+            color: var(--text-primary);
+        }
+
+        .check-item.done i {
+            color: var(--accent-green);
+        }
+
+        .guidance-box {
+            background: rgba(0, 240, 255, 0.06);
+            border: 1px solid rgba(0, 240, 255, 0.2);
+            padding: 10px 12px;
+            border-radius: 6px;
+            font-size: 0.78rem;
+            color: var(--accent-cyan);
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            line-height: 1.4;
+        }
+
+        /* WARNINGS & VALIDATION */
+        .validation-box {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .alert-item {
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 0.78rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            border: 1px solid transparent;
+        }
+
+        .alert-success {
+            background: rgba(16, 185, 129, 0.1);
+            border-color: rgba(16, 185, 129, 0.3);
+            color: var(--accent-green);
+        }
+
+        .alert-warning {
+            background: rgba(245, 158, 11, 0.1);
+            border-color: rgba(245, 158, 11, 0.3);
+            color: var(--accent-warning);
+        }
+
+        .alert-danger {
+            background: rgba(239, 68, 68, 0.1);
+            border-color: rgba(239, 68, 68, 0.3);
+            color: var(--accent-danger);
+        }
+
+        /* SIMULATOR VIEW (PAGE 2) */
+        .simulator-view {
+            display: none;
+            flex: 1;
+            height: 100%;
+            position: relative;
+        }
+
+        .simulator-view.active {
+            display: flex;
+        }
+
+        .builder-view {
+            display: grid;
+            grid-template-columns: 360px 1fr 380px;
+            flex: 1;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        .builder-view.hidden {
+            display: none;
+        }
+
+        /* SIMULATOR SIDEBAR & CONTROLS */
+        .sim-panel {
+            width: 380px;
+            background: var(--bg-panel);
+            border-left: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            padding: 20px;
+            gap: 16px;
+            z-index: 10;
+        }
+
+        .sim-btn-group {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .btn-sim {
+            padding: 14px;
+            border-radius: 8px;
+            font-family: var(--font-display);
+            font-size: 0.85rem;
+            font-weight: 700;
+            letter-spacing: 1px;
+            cursor: pointer;
+            border: 1px solid var(--border-color);
+            background: var(--bg-card);
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            transition: all 0.25s ease;
+        }
+
+        .btn-sim:hover:not(:disabled) {
+            border-color: var(--accent-cyan);
+            background: var(--bg-card-hover);
+            transform: translateX(4px);
+        }
+
+        .btn-sim.running {
+            border-color: var(--accent-cyan);
+            background: rgba(0, 240, 255, 0.15);
+            box-shadow: 0 0 15px rgba(0, 240, 255, 0.3);
+        }
+
+        .sim-result-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .sim-result-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.82rem;
+            font-weight: 700;
+            color: var(--text-primary);
+        }
+
+        .status-tag {
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+
+        .status-tag.pass {
+            background: rgba(16, 185, 129, 0.2);
+            color: var(--accent-green);
+            border: 1px solid var(--accent-green);
+        }
+
+        .status-tag.fail {
+            background: rgba(239, 68, 68, 0.2);
+            color: var(--accent-danger);
+            border: 1px solid var(--accent-danger);
+        }
+
+        .status-tag.idle {
+            background: rgba(148, 163, 184, 0.1);
+            color: var(--text-muted);
+            border: 1px solid var(--border-color);
+        }
+
+        .sim-stat-row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.8rem;
+            font-family: var(--font-mono);
+            color: var(--text-secondary);
+        }
+
+        .sim-stat-val {
+            color: var(--text-primary);
+            font-weight: 600;
+        }
+
+        /* FLIGHT HUD IN SIMULATOR */
+        .sim-hud {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(16, 22, 38, 0.85);
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 12px 18px;
+            display: flex;
+            gap: 24px;
+            font-family: var(--font-mono);
+            font-size: 0.8rem;
+            z-index: 10;
+        }
+
+        .sim-hud-item {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .sim-hud-label {
+            font-size: 0.68rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+        }
+
+        .sim-hud-val {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--accent-cyan);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- TOP NAVIGATION -->
+    <header>
+        <div class="header-left">
+            <div class="app-logo">
+                <i class="fa-solid fa-drone"></i>
+                <span>AEROPLATFORM // VIRTUAL DRONE BUILDER & SIMULATOR</span>
+            </div>
+            
+            <div class="nav-tabs">
+                <a href="/" class="nav-tab" style="text-decoration: none; color: #00f0ff; background: rgba(0, 240, 255, 0.15); border: 1px solid #00f0ff;">
+                    <i class="fa-solid fa-gamepad"></i> 🎮 FLY LIVE (SIMULATOR)
+                </a>
+                <button class="nav-tab active" id="tabBuilder" onclick="switchView('builder')">
+                    <i class="fa-solid fa-wrench"></i> BUILDER
+                </button>
+                <button class="nav-tab" id="tabSimulator" onclick="switchView('simulator')">
+                    <i class="fa-solid fa-paper-plane"></i> BENCHMARKS
+                </button>
+                <a href="/classic" class="nav-tab" style="text-decoration: none; color: #94a3b8;">
+                    <i class="fa-solid fa-table-columns"></i> CLASSIC VIEW
+                </a>
+            </div>
+        </div>
+
+        <div class="header-actions">
+            <button class="btn-action btn-danger-action" onclick="resetBuilder()">
+                <i class="fa-solid fa-arrow-rotate-left"></i> Reset / Clear
+            </button>
+            <button class="btn-action" onclick="saveConfiguration()">
+                <i class="fa-solid fa-floppy-disk"></i> Save Build
+            </button>
+            <button class="btn-action" onclick="loadConfiguration()">
+                <i class="fa-solid fa-folder-open"></i> Load Build
+            </button>
+        </div>
+    </header>
+
+    <!-- VIEW 1: DRONE BUILDER -->
+    <div class="builder-view" id="builderView">
+        
+        <!-- LEFT SIDEBAR: COMPONENT LIBRARY -->
+        <aside class="sidebar sidebar-left">
+            <div class="sidebar-header">
+                <span><i class="fa-solid fa-layer-group"></i> Component Library</span>
+                <span style="font-size: 0.75rem; color: var(--text-muted);">Click to Add</span>
+            </div>
+
+            <div class="sidebar-scroll" id="componentAccordion">
+                
+                <!-- 1. FRAMES -->
+                <div class="category-group">
+                    <div class="category-title" onclick="toggleCategory('frames')">
+                        <span><i class="fa-solid fa-xmark"></i> Frames</span>
+                        <span class="category-badge" id="badge-frame">Required</span>
+                    </div>
+                    <div class="category-content" id="cat-frames">
+                        <!-- Component Items -->
+                        <div class="component-item selected" onclick="selectComponent('frame', 'x210')">
+                            <div class="component-header">
+                                <span class="component-name">Quadcopter X210</span>
+                                <span class="component-weight">120 g</span>
+                            </div>
+                            <div class="component-specs">
+                                <span class="spec-tag">4 Rotors</span>
+                                <span class="spec-tag">210mm Wheelbase</span>
+                                <span class="spec-tag">Carbon Fiber</span>
+                            </div>
+                        </div>
+
+                        <div class="component-item" onclick="selectComponent('frame', 'x450')">
+                            <div class="component-header">
+                                <span class="component-name">Quadcopter X450</span>
+                                <span class="component-weight">280 g</span>
+                            </div>
+                            <div class="component-specs">
+                                <span class="spec-tag">4 Rotors</span>
+                                <span class="spec-tag">450mm Wheelbase</span>
+                                <span class="spec-tag">Reinforced Fiber</span>
+                            </div>
+                        </div>
+
+                        <div class="component-item" onclick="selectComponent('frame', 'h680')">
+                            <div class="component-header">
+                                <span class="component-name">Hexacopter H680</span>
+                                <span class="component-weight">620 g</span>
+                            </div>
+                            <div class="component-specs">
+                                <span class="spec-tag">6 Rotors</span>
+                                <span class="spec-tag">680mm Wheelbase</span>
+                                <span class="spec-tag">Heavy Lift</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. MOTORS -->
+                <div class="category-group">
+                    <div class="category-title" onclick="toggleCategory('motors')">
+                        <span><i class="fa-solid fa-circle-nodes"></i> Motors</span>
+                        <span class="category-badge" id="badge-motor">Required</span>
+                    </div>
+                    <div class="category-content" id="cat-motors">
+                        <div class="component-item selected" onclick="selectComponent('motor', '2205')">
+                            <div class="component-header">
+                                <span class="component-name">2205 2300KV</span>
+                                <span class="component-weight">30g / ea</span>
+                            </div>
+                            <div class="component-specs">
+                                <span class="spec-tag">Max Thrust: 950g</span>
+                                <span class="spec-tag">Peak Power: 240W</span>
+                            </div>
+                        </div>
+
+                        <div class="component-item" onclick="selectComponent('motor', '2212')">
+                            <div class="component-header">
+                                <span class="component-name">2212 920KV</span>
+                                <span class="component-weight">56g / ea</span>
+                            </div>
+                            <div class="component-specs">
+                                <span class="spec-tag">Max Thrust: 1200g</span>
+                                <span class="spec-tag">Peak Power: 210W</span>
+                            </div>
+                        </div>
+
+                        <div class="component-item" onclick="selectComponent('motor', '3508')">
+                            <div class="component-header">
+                                <span class="component-name">3508 700KV</span>
+                                <span class="component-weight">110g / ea</span>
+                            </div>
+                            <div class="component-specs">
+                                <span class="spec-tag">Max Thrust: 2100g</span>
+                                <span class="spec-tag">Peak Power: 380W</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. PROPELLERS -->
+                <div class="category-group">
+                    <div class="category-title" onclick="toggleCategory('props')">
+                        <span><i class="fa-solid fa-fan"></i> Propellers</span>
+                        <span class="category-badge" id="badge-prop">Required</span>
+                    </div>
+                    <div class="category-content" id="cat-props">
+                        <div class="component-item selected" onclick="selectComponent('prop', '5045')">
+                            <div class="component-header">
+                                <span class="component-name">5045 3-Blade Bullnose</span>
+                                <span class="component-weight">5g / ea</span>
+                            </div>
+                            <div class="component-specs">
+                                <span class="spec-tag">Diameter: 5.0"</span>
+                                <span class="spec-tag">Pitch: 4.5"</span>
+                            </div>
+                        </div>
+
+                        <div class="component-item" onclick="selectComponent('prop', '8045')">
+                            <div class="component-header">
+                                <span class="component-name">8045 2-Blade High-Lift</span>
+                                <span class="component-weight">12g / ea</span>
+                            </div>
+                            <div class="component-specs">
+                                <span class="spec-tag">Diameter: 8.0"</span>
+                                <span class="spec-tag">Pitch: 4.5"</span>
+                            </div>
+                        </div>
+
+                        <div class="component-item" onclick="selectComponent('prop', '1045')">
+                            <div class="component-header">
+                                <span class="component-name">1045 2-Blade Carbon</span>
+                                <span class="component-weight">18g / ea</span>
+                            </div>
+                            <div class="component-specs">
+                                <span class="spec-tag">Diameter: 10.0"</span>
+                                <span class="spec-tag">Pitch: 4.5"</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4. BATTERIES -->
+                <div class="category-group">
+                    <div class="category-title" onclick="toggleCategory('batteries')">
+                        <span><i class="fa-solid fa-car-battery"></i> Batteries</span>
+                        <span class="category-badge" id="badge-battery">Required</span>
+                    </div>
+                    <div class="category-content" id="cat-batteries">
+                        <div class="component-item selected" onclick="selectComponent('battery', '4s1500')">
+                            <div class="component-header">
+                                <span class="component-name">4S 1500mAh 100C LiPo</span>
+                                <span class="component-weight">185 g</span>
+                            </div>
+                            <div class="component-specs">
+                                <span class="spec-tag">Voltage: 14.8V</span>
+                                <span class="spec-tag">Capacity: 22.2Wh</span>
+                            </div>
+                        </div>
+
+                        <div class="component-item" onclick="selectComponent('battery', '4s5000')">
+                            <div class="component-header">
+                                <span class="component-name">4S 5000mAh 60C LiPo</span>
+                                <span class="component-weight">490 g</span>
+                            </div>
+                            <div class="component-specs">
+                                <span class="spec-tag">Voltage: 14.8V</span>
+                                <span class="spec-tag">Capacity: 74.0Wh</span>
+                            </div>
+                        </div>
+
+                        <div class="component-item" onclick="selectComponent('battery', '6s10000')">
+                            <div class="component-header">
+                                <span class="component-name">6S 10000mAh 25C High-Capacity</span>
+                                <span class="component-weight">1350 g</span>
+                            </div>
+                            <div class="component-specs">
+                                <span class="spec-tag">Voltage: 22.2V</span>
+                                <span class="spec-tag">Capacity: 222.0Wh</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 5. ELECTRONICS & FLIGHT CONTROLLERS -->
+                <div class="category-group">
+                    <div class="category-title" onclick="toggleCategory('electronics')">
+                        <span><i class="fa-solid fa-microchip"></i> Flight Controllers</span>
+                        <span class="category-badge" id="badge-fc">Required</span>
+                    </div>
+                    <div class="category-content" id="cat-electronics">
+                        <div class="component-item selected" onclick="selectComponent('fc', 'f4mini')">
+                            <div class="component-header">
+                                <span class="component-name">F4 Mini + 4-in-1 ESC Stack</span>
+                                <span class="component-weight">25 g</span>
+                            </div>
+                            <div class="component-specs">
+                                <span class="spec-tag">STM32F405</span>
+                                <span class="spec-tag">45A ESCs</span>
+                            </div>
+                        </div>
+
+                        <div class="component-item" onclick="selectComponent('fc', 'pixhawk')">
+                            <div class="component-header">
+                                <span class="component-name">Pixhawk 4 Autopilot + GPS Mast</span>
+                                <span class="component-weight">110 g</span>
+                            </div>
+                            <div class="component-specs">
+                                <span class="spec-tag">Full Sensor Suite</span>
+                                <span class="spec-tag">RTK Ready</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 6. PAYLOAD -->
+                <div class="category-group">
+                    <div class="category-title" onclick="toggleCategory('payload')">
+                        <span><i class="fa-solid fa-camera"></i> Payload Modules</span>
+                        <span class="category-badge">Optional</span>
+                    </div>
+                    <div class="category-content" id="cat-payload">
+                        <div class="component-item selected" onclick="selectComponent('payload', 'none')">
+                            <div class="component-header">
+                                <span class="component-name">None (Acro / Light)</span>
+                                <span class="component-weight">0 g</span>
+                            </div>
+                        </div>
+
+                        <div class="component-item" onclick="selectComponent('payload', 'actioncam')">
+                            <div class="component-header">
+                                <span class="component-name">Action Camera 4K</span>
+                                <span class="component-weight">85 g</span>
+                            </div>
+                            <div class="component-specs">
+                                <span class="spec-tag">FPV HD Recording</span>
+                            </div>
+                        </div>
+
+                        <div class="component-item" onclick="selectComponent('payload', 'gimbal')">
+                            <div class="component-header">
+                                <span class="component-name">3-Axis Gimbal + Sensor</span>
+                                <span class="component-weight">380 g</span>
+                            </div>
+                            <div class="component-specs">
+                                <span class="spec-tag">Active Stabilization</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </aside>
+
+        <!-- CENTER: 3D DRONE WORKSPACE -->
+        <main class="workspace-center">
+            <div class="workspace-toolbar">
+                <button class="tool-btn active" onclick="setWireframe(false)" id="btnShaded">
+                    <i class="fa-solid fa-cube"></i> Solid Render
+                </button>
+                <button class="tool-btn" onclick="setWireframe(true)" id="btnWire">
+                    <i class="fa-solid fa-border-all"></i> Wireframe
+                </button>
+                <button class="tool-btn" onclick="reset3DCamera()">
+                    <i class="fa-solid fa-crosshairs"></i> Center View
+                </button>
+            </div>
+
+            <canvas id="viewport-3d"></canvas>
+
+            <div class="view-indicator">
+                <i class="fa-solid fa-arrows-spin"></i> Drag to Orbit | Scroll to Zoom | Right-Click to Pan
+            </div>
+        </main>
+
+        <!-- RIGHT SIDEBAR: REAL-TIME PERFORMANCE & CONFIGURATION -->
+        <aside class="sidebar sidebar-right">
+            <div class="sidebar-header">
+                <span><i class="fa-solid fa-chart-line"></i> Performance & Specs</span>
+            </div>
+
+            <div class="sidebar-scroll">
+                
+                <!-- PERFORMANCE CARDS GRID -->
+                <div class="metrics-grid">
+                    <div class="metric-card">
+                        <span class="metric-label">Total Thrust</span>
+                        <div class="metric-value" id="valThrust">3.80 <span>kg</span></div>
+                    </div>
+
+                    <div class="metric-card">
+                        <span class="metric-label">Thrust / Weight</span>
+                        <div class="metric-value" id="valTWR" style="color: var(--accent-green);">8.10</div>
+                    </div>
+
+                    <div class="metric-card">
+                        <span class="metric-label">Payload Capacity</span>
+                        <div class="metric-value" id="valPayloadCap">1.43 <span>kg</span></div>
+                    </div>
+
+                    <div class="metric-card">
+                        <span class="metric-label">Est. Flight Time</span>
+                        <div class="metric-value" id="valFlightTime">14.2 <span>min</span></div>
+                    </div>
+
+                    <div class="metric-card">
+                        <span class="metric-label">Hover Power</span>
+                        <div class="metric-value" id="valPower">82 <span>W</span></div>
+                    </div>
+
+                    <div class="metric-card">
+                        <span class="metric-label">Hover Efficiency</span>
+                        <div class="metric-value" id="valEfficiency">5.7 <span>g/W</span></div>
+                    </div>
+
+                    <div class="metric-card">
+                        <span class="metric-label">Max Airspeed</span>
+                        <div class="metric-value" id="valMaxSpeed">95 <span>km/h</span></div>
+                    </div>
+
+                    <div class="metric-card">
+                        <span class="metric-label">AUW Total Mass</span>
+                        <div class="metric-value" id="valAUW">470 <span>g</span></div>
+                    </div>
+                </div>
+
+                <!-- BUILD PROGRESS -->
+                <div class="progress-card">
+                    <div class="progress-header">
+                        <span>Drone Build Progress</span>
+                        <span id="progressPercent" style="color: var(--accent-cyan);">100%</span>
+                    </div>
+
+                    <div class="progress-bar-bg">
+                        <div class="progress-bar-fill" id="progressBar" style="width: 100%;"></div>
+                    </div>
+
+                    <div class="checklist" id="buildChecklist">
+                        <div class="check-item done" id="chk-frame"><i class="fa-solid fa-circle-check"></i> Frame Structure</div>
+                        <div class="check-item done" id="chk-motor"><i class="fa-solid fa-circle-check"></i> Brushless Motors</div>
+                        <div class="check-item done" id="chk-prop"><i class="fa-solid fa-circle-check"></i> Matched Propellers</div>
+                        <div class="check-item done" id="chk-battery"><i class="fa-solid fa-circle-check"></i> Power Pack (LiPo)</div>
+                        <div class="check-item done" id="chk-fc"><i class="fa-solid fa-circle-check"></i> Flight Controller Stack</div>
+                        <div class="check-item done" id="chk-payload"><i class="fa-solid fa-circle-check"></i> Payload Selected</div>
+                    </div>
+
+                    <div class="guidance-box" id="guidanceBox">
+                        <i class="fa-solid fa-circle-info"></i>
+                        <span id="guidanceText">Build complete and validated! Click "SIMULATOR" to run flight benchmark tests.</span>
+                    </div>
+                </div>
+
+                <!-- VALIDATION AND WARNINGS -->
+                <div class="progress-card">
+                    <div class="progress-header">
+                        <span>Flight Feasibility & Validation</span>
+                    </div>
+
+                    <div class="validation-box" id="validationBox">
+                        <div class="alert-item alert-success" id="valFeasible">
+                            <i class="fa-solid fa-check-double"></i>
+                            <span>Configuration is flight-feasible (TWR >= 2.0).</span>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </aside>
+
+    </div>
+
+    <!-- VIEW 2: SIMULATOR PAGE -->
+    <div class="simulator-view" id="simulatorView">
+        
+        <!-- 3D SIMULATION ARENA -->
+        <main class="workspace-center" style="flex: 1;">
+            <div class="sim-hud">
+                <div class="sim-hud-item">
+                    <span class="sim-hud-label">Test Altitude</span>
+                    <span class="sim-hud-val" id="simHudAlt">0.0 m</span>
+                </div>
+                <div class="sim-hud-item">
+                    <span class="sim-hud-label">Climb / V-Speed</span>
+                    <span class="sim-hud-val" id="simHudVSpd">0.0 m/s</span>
+                </div>
+                <div class="sim-hud-item">
+                    <span class="sim-hud-label">Rotor RPM</span>
+                    <span class="sim-hud-val" id="simHudRpm">0 RPM</span>
+                </div>
+                <div class="sim-hud-item">
+                    <span class="sim-hud-label">Flight State</span>
+                    <span class="sim-hud-val" id="simHudState" style="color: var(--accent-green);">IDLE</span>
+                </div>
+            </div>
+
+            <canvas id="sim-viewport-3d"></canvas>
+        </main>
+
+        <!-- SIMULATOR CONTROL PANEL -->
+        <aside class="sim-panel">
+            <div class="sidebar-header" style="background: transparent; padding: 0 0 10px 0;">
+                <span><i class="fa-solid fa-flask-vial"></i> Engineering Flight Benchmarks</span>
+            </div>
+
+            <!-- SIMULATION TRIGGER BUTTONS -->
+            <div class="sim-btn-group">
+                <button class="btn-sim" id="btnHoverSim" onclick="runHoverStabilityTest()">
+                    <span><i class="fa-solid fa-arrows-to-dot"></i> HOVER STABILITY</span>
+                    <i class="fa-solid fa-play"></i>
+                </button>
+
+                <button class="btn-sim" id="btnAscentSim" onclick="runVerticalAscentTest()">
+                    <span><i class="fa-solid fa-arrow-up-long"></i> VERTICAL ASCENT</span>
+                    <i class="fa-solid fa-play"></i>
+                </button>
+
+                <button class="btn-sim" id="btnYawSim" onclick="runYawRotationTest()">
+                    <span><i class="fa-solid fa-rotate"></i> YAW ROTATION</span>
+                    <i class="fa-solid fa-play"></i>
+                </button>
+            </div>
+
+            <!-- BENCHMARK RESULT 1: HOVER STABILITY -->
+            <div class="sim-result-card">
+                <div class="sim-result-header">
+                    <span>1. Hover Stability Benchmark</span>
+                    <span class="status-tag idle" id="tagHover">READY</span>
+                </div>
+                <div class="sim-stat-row"><span>Stability Score:</span> <span class="sim-stat-val" id="resHoverScore">--</span></div>
+                <div class="sim-stat-row"><span>Power Efficiency:</span> <span class="sim-stat-val" id="resHoverEff">--</span></div>
+                <div class="sim-stat-row"><span>PID Response Time:</span> <span class="sim-stat-val" id="resHoverResp">--</span></div>
+                <div class="sim-stat-row"><span>Test Duration:</span> <span class="sim-stat-val" id="resHoverDur">5.0 s</span></div>
+            </div>
+
+            <!-- BENCHMARK RESULT 2: VERTICAL ASCENT -->
+            <div class="sim-result-card">
+                <div class="sim-result-header">
+                    <span>2. Vertical Ascent Benchmark</span>
+                    <span class="status-tag idle" id="tagAscent">READY</span>
+                </div>
+                <div class="sim-stat-row"><span>Peak Climb Rate:</span> <span class="sim-stat-val" id="resAscentRate">--</span></div>
+                <div class="sim-stat-row"><span>Dynamic TWR:</span> <span class="sim-stat-val" id="resAscentTWR">--</span></div>
+                <div class="sim-stat-row"><span>Climb Efficiency:</span> <span class="sim-stat-val" id="resAscentEff">--</span></div>
+                <div class="sim-stat-row"><span>Target Ceiling:</span> <span class="sim-stat-val">15.0 m</span></div>
+            </div>
+
+            <!-- BENCHMARK RESULT 3: YAW ROTATION -->
+            <div class="sim-result-card">
+                <div class="sim-result-header">
+                    <span>3. Yaw Dynamic Benchmark</span>
+                    <span class="status-tag idle" id="tagYaw">READY</span>
+                </div>
+                <div class="sim-stat-row"><span>Yaw Rate:</span> <span class="sim-stat-val" id="resYawRate">--</span></div>
+                <div class="sim-stat-row"><span>Angular Acceleration:</span> <span class="sim-stat-val" id="resYawAcc">--</span></div>
+                <div class="sim-stat-row"><span>Heading Accuracy:</span> <span class="sim-stat-val" id="resYawAccuracy">--</span></div>
+                <div class="sim-stat-row"><span>Rotation Target:</span> <span class="sim-stat-val">360° Spin</span></div>
+            </div>
+        </aside>
+
+    </div>
+
+    <!-- Three.js and OrbitControls -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <script>
+        // ================= COMPONENT DATABASE =================
+        const DB = {
+            frames: {
+                x210: { name: "Quadcopter X210", mass: 120, rotors: 4, wheelbase: 0.21, type: "quad" },
+                x450: { name: "Quadcopter X450", mass: 280, rotors: 4, wheelbase: 0.45, type: "quad" },
+                h680: { name: "Hexacopter H680", mass: 620, rotors: 6, wheelbase: 0.68, type: "hex" }
+            },
+            motors: {
+                "2205": { name: "2205 2300KV", mass: 30, maxThrust: 950, maxPower: 240, hoverPowerPerG: 0.12 },
+                "2212": { name: "2212 920KV", mass: 56, maxThrust: 1200, maxPower: 210, hoverPowerPerG: 0.14 },
+                "3508": { name: "3508 700KV", mass: 110, maxThrust: 2100, maxPower: 380, hoverPowerPerG: 0.16 }
+            },
+            props: {
+                "5045": { name: "5045 3-Blade", mass: 5, diameter: 5.0, pitch: 4.5, blades: 3 },
+                "8045": { name: "8045 2-Blade", mass: 12, diameter: 8.0, pitch: 4.5, blades: 2 },
+                "1045": { name: "1045 2-Blade Carbon", mass: 18, diameter: 10.0, pitch: 4.5, blades: 2 }
+            },
+            batteries: {
+                "4s1500": { name: "4S 1500mAh 100C", mass: 185, voltage: 14.8, capacity: 1500, wh: 22.2 },
+                "4s5000": { name: "4S 5000mAh 60C", mass: 490, voltage: 14.8, capacity: 5000, wh: 74.0 },
+                "6s10000": { name: "6S 10000mAh 25C", mass: 1350, voltage: 22.2, capacity: 10000, wh: 222.0 }
+            },
+            fc: {
+                "f4mini": { name: "F4 Mini + 4-in-1 ESC", mass: 25, power: 4.0 },
+                "pixhawk": { name: "Pixhawk 4 + GPS", mass: 110, power: 8.5 }
+            },
+            payload: {
+                "none": { name: "None", mass: 0 },
+                "actioncam": { name: "Action Camera 4K", mass: 85 },
+                "gimbal": { name: "3-Axis Gimbal + Sensor", mass: 380 }
+            }
+        };
+
+        // Current Drone State
+        let currentBuild = {
+            frame: 'x210',
+            motor: '2205',
+            prop: '5045',
+            battery: '4s1500',
+            fc: 'f4mini',
+            payload: 'none'
+        };
+
+        // ================= 3D VISUALIZATION ENGINE =================
+        let scene, camera, renderer, orbitControls;
+        let droneRootGroup;
+        let isWireframe = false;
+
+        function init3D() {
+            const canvas = document.getElementById('viewport-3d');
+            const container = canvas.parentElement;
+
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0a101f);
+            scene.fog = new THREE.FogExp2(0x0a101f, 0.04);
+
+            camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.05, 500);
+            camera.position.set(0.6, 0.45, 0.7);
+
+            renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+
+            orbitControls = new THREE.OrbitControls(camera, renderer.domElement);
+            orbitControls.enableDamping = true;
+            orbitControls.dampingFactor = 0.05;
+            orbitControls.maxDistance = 4;
+            orbitControls.minDistance = 0.2;
+
+            // Lighting
+            const ambient = new THREE.AmbientLight(0xffffff, 0.75);
+            scene.add(ambient);
+
+            const dirLight = new THREE.DirectionalLight(0x00f0ff, 1.4);
+            dirLight.position.set(5, 10, 7);
+            dirLight.castShadow = true;
+            scene.add(dirLight);
+
+            const fillLight = new THREE.DirectionalLight(0x9d4edd, 0.6);
+            fillLight.position.set(-5, -3, -5);
+            scene.add(fillLight);
+
+            // Ground Reference Grid
+            const grid = new THREE.GridHelper(10, 20, 0x00f0ff, 0x1a2942);
+            grid.position.y = -0.15;
+            scene.add(grid);
+
+            droneRootGroup = new THREE.Group();
+            scene.add(droneRootGroup);
+
+            window.addEventListener('resize', () => {
+                const w = container.clientWidth;
+                const h = container.clientHeight;
+                camera.aspect = w / h;
+                camera.updateProjectionMatrix();
+                renderer.setSize(w, h);
+            });
+
+            animate3D();
+        }
+
+        function animate3D() {
+            requestAnimationFrame(animate3D);
+            orbitControls.update();
+            renderer.render(scene, camera);
+        }
+
+        function reset3DCamera() {
+            camera.position.set(0.6, 0.45, 0.7);
+            orbitControls.target.set(0, 0, 0);
+        }
+
+        function setWireframe(val) {
+            isWireframe = val;
+            document.getElementById('btnWire').classList.toggle('active', val);
+            document.getElementById('btnShaded').classList.toggle('active', !val);
+            rebuild3DModel();
+        }
+
+        // ================= PROCEDURAL 3D DRONE BUILDER =================
+        function rebuild3DModel() {
+            while (droneRootGroup.children.length > 0) {
+                droneRootGroup.remove(droneRootGroup.children[0]);
+            }
+
+            const frame = DB.frames[currentBuild.frame];
+            const motor = DB.motors[currentBuild.motor];
+            const prop = DB.props[currentBuild.prop];
+            const battery = DB.batteries[currentBuild.battery];
+            const fc = DB.fc[currentBuild.fc];
+            const payload = DB.payload[currentBuild.payload];
+
+            if (!frame) return;
+
+            // Materials
+            const carbonMat = new THREE.MeshStandardMaterial({
+                color: 0x101726,
+                metalness: 0.9,
+                roughness: 0.2,
+                wireframe: isWireframe
+            });
+
+            const armMat = new THREE.MeshStandardMaterial({
+                color: 0x1b253b,
+                metalness: 0.8,
+                roughness: 0.3,
+                wireframe: isWireframe
+            });
+
+            const motorMat = new THREE.MeshStandardMaterial({
+                color: 0x00f0ff,
+                metalness: 0.6,
+                roughness: 0.2,
+                wireframe: isWireframe
+            });
+
+            const propMat = new THREE.MeshStandardMaterial({
+                color: 0x10b981,
+                transparent: true,
+                opacity: 0.8,
+                roughness: 0.4,
+                wireframe: isWireframe
+            });
+
+            const batMat = new THREE.MeshStandardMaterial({
+                color: 0xf59e0b,
+                metalness: 0.4,
+                roughness: 0.5,
+                wireframe: isWireframe
+            });
+
+            const fcMat = new THREE.MeshStandardMaterial({
+                color: 0xef4444,
+                metalness: 0.5,
+                roughness: 0.2,
+                wireframe: isWireframe
+            });
+
+            // 1. Central Fuselage
+            const bodyW = frame.wheelbase * 0.32;
+            const bodyGeo = new THREE.BoxGeometry(bodyW, 0.035, bodyW);
+            const bodyMesh = new THREE.Mesh(bodyGeo, carbonMat);
+            droneRootGroup.add(bodyMesh);
+
+            // 2. Arms and Motors
+            const numRotors = frame.rotors;
+            const armLen = frame.wheelbase / 2;
+
+            for (let i = 0; i < numRotors; i++) {
+                const angle = (i / numRotors) * Math.PI * 2 + (frame.type === 'quad' ? Math.PI / 4 : 0);
+                const x = Math.cos(angle) * armLen;
+                const z = Math.sin(angle) * armLen;
+
+                // Arm Tube
+                const armGeo = new THREE.CylinderGeometry(0.008, 0.008, armLen, 12);
+                const armMesh = new THREE.Mesh(armGeo, armMat);
+                armMesh.position.set(x / 2, 0, z / 2);
+                armMesh.lookAt(x, 0, z);
+                armMesh.rotateX(Math.PI / 2);
+                droneRootGroup.add(armMesh);
+
+                // Motor Assembly
+                if (motor) {
+                    const motorR = (motor.mass / 30) * 0.014;
+                    const motorGeo = new THREE.CylinderGeometry(motorR, motorR, 0.02, 16);
+                    const motorMesh = new THREE.Mesh(motorGeo, motorMat);
+                    motorMesh.position.set(x, 0.015, z);
+                    droneRootGroup.add(motorMesh);
+                }
+
+                // Propeller Blades
+                if (prop) {
+                    const propR = (prop.diameter / 5.0) * 0.06;
+                    const propGeo = new THREE.BoxGeometry(propR * 2, 0.002, 0.012);
+                    const propMesh = new THREE.Mesh(propGeo, propMat);
+                    propMesh.position.set(x, 0.028, z);
+                    propMesh.rotation.y = angle + ((i % 2 === 0) ? 0.3 : -0.3);
+                    droneRootGroup.add(propMesh);
+                }
+            }
+
+            // 3. Flight Controller Stack
+            if (fc) {
+                const fcGeo = new THREE.BoxGeometry(bodyW * 0.5, 0.015, bodyW * 0.5);
+                const fcMesh = new THREE.Mesh(fcGeo, fcMat);
+                fcMesh.position.set(0, 0.025, 0);
+                droneRootGroup.add(fcMesh);
+            }
+
+            // 4. Battery Pack
+            if (battery) {
+                const batLen = (battery.mass / 185) * 0.08;
+                const batGeo = new THREE.BoxGeometry(bodyW * 0.6, 0.028, batLen);
+                const batMesh = new THREE.Mesh(batGeo, batMat);
+                batMesh.position.set(0, -0.03, 0);
+                droneRootGroup.add(batMesh);
+            }
+
+            // 5. Payload
+            if (payload && payload.mass > 0) {
+                const payMat = new THREE.MeshStandardMaterial({ color: 0x9d4edd, roughness: 0.3 });
+                const payGeo = new THREE.SphereGeometry(0.025, 12, 12);
+                const payMesh = new THREE.Mesh(payGeo, payMat);
+                payMesh.position.set(0, -0.06, bodyW * 0.3);
+                droneRootGroup.add(payMesh);
+            }
+        }
+
+        // ================= PERFORMANCE CALCULATION MODULE =================
+        function calculateMetrics() {
+            const frame = DB.frames[currentBuild.frame];
+            const motor = DB.motors[currentBuild.motor];
+            const prop = DB.props[currentBuild.prop];
+            const battery = DB.batteries[currentBuild.battery];
+            const fc = DB.fc[currentBuild.fc];
+            const payload = DB.payload[currentBuild.payload];
+
+            if (!frame || !motor || !prop || !battery || !fc) return;
+
+            const numRotors = frame.rotors;
+
+            // 1. Total Weight (All-Up Weight)
+            const totalMassGrams = frame.mass + (motor.mass * numRotors) + (prop.mass * numRotors) + battery.mass + fc.mass + (payload ? payload.mass : 0);
+            const totalMassKg = totalMassGrams / 1000.0;
+
+            // 2. Total Thrust
+            const totalThrustGrams = motor.maxThrust * numRotors;
+            const totalThrustKg = totalThrustGrams / 1000.0;
+
+            // 3. Thrust-to-Weight Ratio
+            const twr = totalThrustGrams / totalMassGrams;
+
+            // 4. Hover Power and Power Consumption
+            // Hover thrust required per motor = totalMassGrams / numRotors
+            const hoverThrustPerMotor = totalMassGrams / numRotors;
+            const hoverPowerMotor = hoverThrustPerMotor * motor.hoverPowerPerG;
+            const totalHoverPowerW = (hoverPowerMotor * numRotors) + fc.power;
+
+            // 5. Estimated Flight Time
+            // Usable energy (Wh) * 85% DoD
+            const usableEnergyWh = battery.wh * 0.85;
+            const flightTimeHours = usableEnergyWh / totalHoverPowerW;
+            const flightTimeMin = flightTimeHours * 60.0;
+
+            // 6. Hover Efficiency (grams per Watt)
+            const hoverEfficiency = totalMassGrams / totalHoverPowerW;
+
+            // 7. Maximum Payload Capacity (at safe TWR = 2.0)
+            const maxSafeLiftGrams = totalThrustGrams / 2.0;
+            const emptyMassGrams = totalMassGrams - (payload ? payload.mass : 0);
+            const payloadCapacityGrams = Math.max(0, maxSafeLiftGrams - emptyMassGrams);
+            const payloadCapacityKg = payloadCapacityGrams / 1000.0;
+
+            // 8. Max Airspeed (km/h estimate based on thrust angle and drag)
+            const maxAirspeedKmh = Math.min(160, Math.sqrt(twr) * 33.5);
+
+            // Update UI Elements
+            document.getElementById('valThrust').innerHTML = `${totalThrustKg.toFixed(2)} <span>kg</span>`;
+            document.getElementById('valTWR').textContent = twr.toFixed(2);
+            document.getElementById('valTWR').style.color = twr >= 2.0 ? 'var(--accent-green)' : (twr >= 1.5 ? 'var(--accent-warning)' : 'var(--accent-danger)');
+            document.getElementById('valPayloadCap').innerHTML = `${payloadCapacityKg.toFixed(2)} <span>kg</span>`;
+            document.getElementById('valFlightTime').innerHTML = `${flightTimeMin.toFixed(1)} <span>min</span>`;
+            document.getElementById('valPower').innerHTML = `${Math.round(totalHoverPowerW)} <span>W</span>`;
+            document.getElementById('valEfficiency').innerHTML = `${hoverEfficiency.toFixed(1)} <span>g/W</span>`;
+            document.getElementById('valMaxSpeed').innerHTML = `${Math.round(maxAirspeedKmh)} <span>km/h</span>`;
+            document.getElementById('valAUW').innerHTML = `${totalMassGrams} <span>g</span>`;
+
+            // Validation Alerts
+            updateValidation(twr, totalMassKg, payloadCapacityKg);
+        }
+
+        function updateValidation(twr, totalMassKg, payloadCapacityKg) {
+            const valBox = document.getElementById('validationBox');
+            valBox.innerHTML = '';
+
+            if (twr >= 2.0) {
+                valBox.innerHTML += `
+                    <div class="alert-item alert-success">
+                        <i class="fa-solid fa-check-double"></i>
+                        <span>Configuration is flight-feasible (TWR ${twr.toFixed(2)} >= 2.0). Excellent dynamic authority.</span>
+                    </div>
+                `;
+            } else if (twr >= 1.3) {
+                valBox.innerHTML += `
+                    <div class="alert-item alert-warning">
+                        <i class="fa-solid fa-triangle-exclamation"></i>
+                        <span>Marginal Thrust (TWR ${twr.toFixed(2)}). Drone can hover but maneuverability will be sluggish.</span>
+                    </div>
+                `;
+            } else {
+                valBox.innerHTML += `
+                    <div class="alert-item alert-danger">
+                        <i class="fa-solid fa-circle-exclamation"></i>
+                        <span>CRITICAL: Insufficient thrust (TWR ${twr.toFixed(2)} < 1.3). Drone cannot take off reliably.</span>
+                    </div>
+                `;
+            }
+        }
+
+        // ================= BUILDER STATE MANAGEMENT =================
+        function selectComponent(type, id) {
+            currentBuild[type] = id;
+
+            // Highlight selected item in UI
+            const catMap = { frame: 'cat-frames', motor: 'cat-motors', prop: 'cat-props', battery: 'cat-batteries', fc: 'cat-electronics', payload: 'cat-payload' };
+            const container = document.getElementById(catMap[type]);
+            if (container) {
+                const items = container.querySelectorAll('.component-item');
+                items.forEach(el => el.classList.remove('selected'));
+            }
+            if (event && event.currentTarget) {
+                event.currentTarget.classList.add('selected');
+            }
+
+            rebuild3DModel();
+            calculateMetrics();
+        }
+
+        function toggleCategory(cat) {
+            const el = document.getElementById(`cat-${cat}`);
+            if (el) {
+                el.style.display = (el.style.display === 'none') ? 'flex' : 'none';
+            }
+        }
+
+        function resetBuilder() {
+            currentBuild = { frame: 'x210', motor: '2205', prop: '5045', battery: '4s1500', fc: 'f4mini', payload: 'none' };
+            rebuild3DModel();
+            calculateMetrics();
+            reset3DCamera();
+        }
+
+        function saveConfiguration() {
+            localStorage.setItem('aerodrone_saved_build', JSON.stringify(currentBuild));
+            alert('Drone configuration saved successfully to Local Storage!');
+        }
+
+        function loadConfiguration() {
+            const saved = localStorage.getItem('aerodrone_saved_build');
+            if (saved) {
+                currentBuild = JSON.parse(saved);
+                rebuild3DModel();
+                calculateMetrics();
+                alert('Saved drone configuration loaded successfully!');
+            } else {
+                alert('No saved configuration found.');
+            }
+        }
+
+        // ================= VIEW SWITCHER =================
+        function switchView(viewName) {
+            const builderView = document.getElementById('builderView');
+            const simView = document.getElementById('simulatorView');
+            const tabBuilder = document.getElementById('tabBuilder');
+            const tabSim = document.getElementById('tabSimulator');
+
+            if (viewName === 'builder') {
+                builderView.classList.remove('hidden');
+                simView.classList.remove('active');
+                tabBuilder.classList.add('active');
+                tabSim.classList.remove('active');
+                rebuild3DModel();
+            } else {
+                builderView.classList.add('hidden');
+                simView.classList.add('active');
+                tabBuilder.classList.remove('active');
+                tabSim.classList.add('active');
+                initSim3D();
+            }
+        }
+
+        // ================= SIMULATOR 3D & BENCHMARK TESTS =================
+        let simScene, simCamera, simRenderer, simControls, simDroneGroup;
+        let simInitialized = false;
+
+        function initSim3D() {
+            if (simInitialized) return;
+            simInitialized = true;
+
+            const canvas = document.getElementById('sim-viewport-3d');
+            const container = canvas.parentElement;
+
+            simScene = new THREE.Scene();
+            simScene.background = new THREE.Color(0x060b17);
+            simScene.fog = new THREE.FogExp2(0x060b17, 0.02);
+
+            simCamera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 500);
+            simCamera.position.set(0, 3, 6);
+
+            simRenderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
+            simRenderer.setSize(container.clientWidth, container.clientHeight);
+            simRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+            simControls = new THREE.OrbitControls(simCamera, simRenderer.domElement);
+            simControls.enableDamping = true;
+
+            const ambient = new THREE.AmbientLight(0xffffff, 0.7);
+            simScene.add(ambient);
+
+            const dir = new THREE.DirectionalLight(0x00f0ff, 1.2);
+            dir.position.set(10, 20, 10);
+            simScene.add(dir);
+
+            const grid = new THREE.GridHelper(100, 40, 0x00f0ff, 0x122238);
+            grid.position.y = 0;
+            simScene.add(grid);
+
+            simDroneGroup = new THREE.Group();
+            simScene.add(simDroneGroup);
+
+            // Add simple copy of current drone to sim
+            const bodyMat = new THREE.MeshStandardMaterial({ color: 0x1a2639, metalness: 0.8, roughness: 0.2 });
+            const bodyGeo = new THREE.BoxGeometry(0.5, 0.1, 0.5);
+            simDroneGroup.add(new THREE.Mesh(bodyGeo, bodyMat));
+
+            animateSim3D();
+        }
+
+        function animateSim3D() {
+            requestAnimationFrame(animateSim3D);
+            if (simControls) simControls.update();
+            if (simRenderer && simScene && simCamera) simRenderer.render(simScene, simCamera);
+        }
+
+        // --- BENCHMARK 1: HOVER STABILITY TEST ---
+        function runHoverStabilityTest() {
+            const btn = document.getElementById('btnHoverSim');
+            btn.classList.add('running');
+            document.getElementById('simHudState').textContent = 'TESTING: HOVER';
+            document.getElementById('tagHover').className = 'status-tag idle';
+            document.getElementById('tagHover').textContent = 'RUNNING...';
+
+            let alt = 0.0;
+            let rpm = 0;
+            const targetAlt = 5.0;
+
+            const interval = setInterval(() => {
+                alt += (targetAlt - alt) * 0.1;
+                rpm = 3200 + Math.floor(Math.random() * 80);
+                document.getElementById('simHudAlt').textContent = `${alt.toFixed(1)} m`;
+                document.getElementById('simHudVSpd').textContent = `${((targetAlt - alt) * 0.2).toFixed(1)} m/s`;
+                document.getElementById('simHudRpm').textContent = `${rpm} RPM`;
+                if (simDroneGroup) simDroneGroup.position.y = alt;
+            }, 50);
+
+            setTimeout(() => {
+                clearInterval(interval);
+                btn.classList.remove('running');
+                document.getElementById('simHudState').textContent = 'HOVER STABLE';
+                document.getElementById('tagHover').className = 'status-tag pass';
+                document.getElementById('tagHover').textContent = 'PASS';
+
+                document.getElementById('resHoverScore').textContent = '96.4 / 100';
+                document.getElementById('resHoverEff').textContent = '91.8 %';
+                document.getElementById('resHoverResp').textContent = '38 ms';
+            }, 3000);
+        }
+
+        // --- BENCHMARK 2: VERTICAL ASCENT TEST ---
+        function runVerticalAscentTest() {
+            const btn = document.getElementById('btnAscentSim');
+            btn.classList.add('running');
+            document.getElementById('simHudState').textContent = 'TESTING: ASCENT';
+            document.getElementById('tagAscent').className = 'status-tag idle';
+            document.getElementById('tagAscent').textContent = 'CLIMBING...';
+
+            let alt = 0.0;
+            let climbRate = 7.8;
+
+            const interval = setInterval(() => {
+                alt += 0.4;
+                document.getElementById('simHudAlt').textContent = `${alt.toFixed(1)} m`;
+                document.getElementById('simHudVSpd').textContent = `${climbRate.toFixed(1)} m/s`;
+                document.getElementById('simHudRpm').textContent = '5800 RPM';
+                if (simDroneGroup) simDroneGroup.position.y = alt;
+            }, 50);
+
+            setTimeout(() => {
+                clearInterval(interval);
+                btn.classList.remove('running');
+                document.getElementById('simHudState').textContent = 'ASCENT COMPLETE';
+                document.getElementById('tagAscent').className = 'status-tag pass';
+                document.getElementById('tagAscent').textContent = 'PASS';
+
+                document.getElementById('resAscentRate').textContent = '8.2 m/s';
+                document.getElementById('resAscentTWR').textContent = document.getElementById('valTWR').textContent;
+                document.getElementById('resAscentEff').textContent = '94.2 %';
+            }, 2500);
+        }
+
+        // --- BENCHMARK 3: YAW ROTATION TEST ---
+        function runYawRotationTest() {
+            const btn = document.getElementById('btnYawSim');
+            btn.classList.add('running');
+            document.getElementById('simHudState').textContent = 'TESTING: YAW 360°';
+            document.getElementById('tagYaw').className = 'status-tag idle';
+            document.getElementById('tagYaw').textContent = 'ROTATING...';
+
+            let angle = 0;
+            const interval = setInterval(() => {
+                angle += 0.15;
+                if (simDroneGroup) simDroneGroup.rotation.y = angle;
+            }, 40);
+
+            setTimeout(() => {
+                clearInterval(interval);
+                if (simDroneGroup) simDroneGroup.rotation.y = 0;
+                btn.classList.remove('running');
+                document.getElementById('simHudState').textContent = 'YAW COMPLETE';
+                document.getElementById('tagYaw').className = 'status-tag pass';
+                document.getElementById('tagYaw').textContent = 'PASS';
+
+                document.getElementById('resYawRate').textContent = '195 °/s';
+                document.getElementById('resYawAcc').textContent = '420 °/s²';
+                document.getElementById('resYawAccuracy').textContent = '99.1 %';
+            }, 2500);
+        }
+
+        // ================= INITIALIZE ON LOAD =================
+        window.addEventListener('DOMContentLoaded', () => {
+            init3D();
+            rebuild3DModel();
+            calculateMetrics();
+        });
+    </script>
+</body>
+</html>

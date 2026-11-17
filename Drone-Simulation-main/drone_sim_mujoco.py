@@ -14,7 +14,8 @@ from OpenGL.GLU import *
 from PIL import Image
 
 # -------------------- Configuration --------------------
-MODEL_PATH = os.path.join("Models", "drone_costum.obj")
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+MODEL_PATH = os.path.join(BASE_DIR, "Models", "drone_costum.obj")
 
 DISPLAY = (1280, 800)
 FPS_TARGET = 60
