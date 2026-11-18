@@ -34,6 +34,10 @@ def classic_view():
 def landing_view():
     return render_template("landing.html")
 
+@app.route("/favicon.ico")
+def favicon():
+    return ('', 204)
+
 @app.route("/static/<path:path>")
 def serve_static(path):
     return send_from_directory(os.path.join(BASE_DIR, "static"), path)
