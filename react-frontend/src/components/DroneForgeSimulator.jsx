@@ -1,45 +1,126 @@
-import React, { useState, useEffect, useRef } from 'react';
-import DroneForgeCanvas from './DroneForgeCanvas';
+import React, { useEffect, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { socket } from '../services/socket';
 import { SIMULATION_TESTS, COMPONENT_CATALOG } from '../data/droneForgeData';
 import {
+  Volume2,
+  VolumeX,
+  Video,
+  RotateCcw,
+  Compass,
+  Send,
+  Trash2,
+  Download,
+  AlertTriangle,
+  Wind,
+  Package,
+  PlaneTakeoff,
+  Anchor,
+  Play,
+  Pause,
   Target,
   ArrowUp,
   RotateCw,
-  Wind,
   Zap,
-  Play,
-  Pause,
-  RotateCcw,
+  Sparkles,
   CheckCircle2,
   TrendingUp,
-  Award,
-  Layers,
-  Sparkles,
+  Plus,
+  Gamepad2,
+  Flag,
+  MapPin,
+  ClipboardCheck,
 } from 'lucide-react';
-
-const TEST_ICONS = {
-  'test-hover': Target,
-  'test-ascent': ArrowUp,
-  'test-yaw': RotateCw,
-  'test-wind': Wind,
-  'test-speed': Zap,
-  'test-flip': Sparkles,
-};
 
 export default function DroneForgeSimulator({
   installedComponents = [],
   setInstalledComponents,
   onBackToBuilder,
 }) {
-  const [activeCategory, setActiveCategory] = useState('Basic');
-  const [selectedTestId, setSelectedTestId] = useState('test-hover');
-  const [isRunning, setIsRunning] = useState(false);
-  const [testStatus, setTestStatus] = useState('Ready'); // 'Ready' | 'Running' | 'Passed'
-  const [simProgress, setSimProgress] = useState(0);
+  const mountRef = useRef(null);
 
-  // If user enters simulator with no components, auto-populate standard quad
+  // Active Right Panel Tab: 'controls' | 'scenarios' | 'mission' | 'benchmarks'
+  const [activeTab, setActiveTab] = useState('controls');
+
+  // Media & View controls
+  const [audioEnabled, setAudioEnabled] = useState(false);
+  const [camMode, setCamMode] = useState('chase'); // 'chase' | 'cockpit' | 'orbit' | 'top'
+
+  // Telemetry HUD State
+  const [hud, setHud] = useState({
+    altitude: 0.0,
+    speed: 0.0,
+    vSpd: 0.0,
+    rpm: 0,
+    pitch: 0.0,
+    roll: 0.0,
+    yaw: 0.0,
+    throttle: 0,
+    flightMode: 'GROUND IDLE',
+  });
+
+  // Scenario State
+  const [scenarioInfo, setScenarioInfo] = useState({
+    active: false,
+    title: '',
+    countdown: 0,
+    windText: '0.0 km/h (Calm)',
+    payloadText: '0.0 kg (Empty)',
+    pidStatus: 'NOMINAL STABLE',
+  });
+
+  // Mission State
+  const [waypointInput, setWaypointInput] = useState({ x: 0, y: 5, z: 0 });
+  const [waypoints, setWaypoints] = useState([
+    { x: 0, y: 5, z: 0, label: 'WP1: Initial Hover' },
+    { x: 10, y: 8, z: 10, label: 'WP2: Waypoint Alpha' },
+    { x: -8, y: 6, z: 15, label: 'WP3: Waypoint Bravo' },
+    { x: 0, y: 1.5, z: 0, label: 'WP4: Home Approach' },
+  ]);
+  const [missionDispatched, setMissionDispatched] = useState(false);
+
+  // Black Book Benchmark Tests State
+  const [selectedBenchmarkId, setSelectedBenchmarkId] = useState('test-hover');
+  const [isBenchmarkRunning, setIsBenchmarkRunning] = useState(false);
+  const [benchmarkProgress, setBenchmarkProgress] = useState(0);
+  const [benchmarkStatus, setBenchmarkStatus] = useState('Ready'); // 'Ready' | 'Running' | 'Passed'
+
+  // Mutable Simulation State Ref
+  const simRef = useRef({
+    physics: {
+      pos: new THREE.Vector3(0, 0.3, 0),
+      vel: new THREE.Vector3(0, 0, 0),
+      rot: new THREE.Vector3(0, 0, 0),
+      throttle: 0.0,
+      targetThrottle: 0.0,
+      hoverMode: false,
+      targetAlt: 5.0,
+      mass: 1.4,
+      extraMass: 0.0,
+      wind: new THREE.Vector3(0, 0, 0),
+      gravity: -9.81,
+      maxThrust: 36.0,
+      linearDrag: 1.2,
+      angularDrag: 3.5,
+      isAirborne: false,
+    },
+    keys: {},
+    rotors: [],
+    droneObj: null,
+    audioCtx: null,
+    osc1: null,
+    osc2: null,
+    gainNode: null,
+    scene: null,
+    camera: null,
+    renderer: null,
+    animFrame: null,
+    wpMeshes: [],
+  });
+
+  // Ensure default build if empty
   useEffect(() => {
-    if (installedComponents.length === 0) {
+    if (installedComponents.length === 0 && setInstalledComponents) {
       const frame = COMPONENT_CATALOG.frames[0];
       const motor = COMPONENT_CATALOG.motors[0];
       const prop = COMPONENT_CATALOG.propellers[0];
@@ -56,401 +137,912 @@ export default function DroneForgeSimulator({
     }
   }, [installedComponents, setInstalledComponents]);
 
-  // Find active test object
-  const allTests = [
+  // Audio Synthesizer Controls
+  const toggleAudio = () => {
+    const s = simRef.current;
+    if (!audioEnabled) {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        const osc1 = ctx.createOscillator();
+        const osc2 = ctx.createOscillator();
+        const gainNode = ctx.createGain();
+
+        osc1.type = 'sawtooth';
+        osc2.type = 'triangle';
+        osc1.frequency.setValueAtTime(110, ctx.currentTime);
+        osc2.frequency.setValueAtTime(220, ctx.currentTime);
+        gainNode.gain.setValueAtTime(0.04, ctx.currentTime);
+
+        osc1.connect(gainNode);
+        osc2.connect(gainNode);
+        gainNode.connect(ctx.destination);
+
+        osc1.start();
+        osc2.start();
+
+        s.audioCtx = ctx;
+        s.osc1 = osc1;
+        s.osc2 = osc2;
+        s.gainNode = gainNode;
+        setAudioEnabled(true);
+      } catch (e) {
+        console.warn('Audio Init Error:', e);
+      }
+    } else {
+      if (s.osc1) {
+        try { s.osc1.stop(); s.osc2.stop(); s.audioCtx.close(); } catch (e) {}
+      }
+      s.audioCtx = null;
+      setAudioEnabled(false);
+    }
+  };
+
+  // Keyboard Event Handlers
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      simRef.current.keys[e.code] = true;
+      if (e.code === 'KeyH') toggleHover();
+      if (e.code === 'KeyT') autoTakeoff();
+      if (e.code === 'KeyL') autoLand();
+    };
+    const handleKeyUp = (e) => {
+      simRef.current.keys[e.code] = false;
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keyup', handleKeyUp);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
+    };
+  }, []);
+
+  // Three.js 3D Physics & Simulation Loop
+  useEffect(() => {
+    const container = mountRef.current;
+    if (!container) return;
+
+    const width = container.clientWidth;
+    const height = container.clientHeight || 560;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x060b17);
+    scene.fog = new THREE.FogExp2(0x060b17, 0.015);
+    simRef.current.scene = scene;
+
+    const camera = new THREE.PerspectiveCamera(50, width / height, 0.1, 1000);
+    camera.position.set(0, 4, 8);
+    simRef.current.camera = camera;
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(width, height);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.1;
+
+    container.innerHTML = '';
+    container.appendChild(renderer.domElement);
+    simRef.current.renderer = renderer;
+
+    // Lighting
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.85);
+    scene.add(ambientLight);
+
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.3);
+    dirLight.position.set(20, 40, 20);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 2048;
+    dirLight.shadow.mapSize.height = 2048;
+    scene.add(dirLight);
+
+    const cyanPoint = new THREE.PointLight(0x00f0ff, 2.0, 50);
+    cyanPoint.position.set(0, 5, 0);
+    scene.add(cyanPoint);
+
+    // Grid Floor
+    const gridHelper = new THREE.GridHelper(200, 100, 0x00f0ff, 0x112238);
+    gridHelper.position.y = 0.0;
+    scene.add(gridHelper);
+
+    // Glowing Helipad Landing Zone
+    const padGeo = new THREE.CircleGeometry(4, 32);
+    const padMat = new THREE.MeshBasicMaterial({
+      color: 0x00ff9d,
+      wireframe: false,
+      transparent: true,
+      opacity: 0.85,
+    });
+    const padMesh = new THREE.Mesh(padGeo, padMat);
+    padMesh.rotation.x = -Math.PI / 2;
+    padMesh.position.y = 0.02;
+    scene.add(padMesh);
+
+    // Concentric Ring
+    const ringGeo = new THREE.RingGeometry(1.6, 2.0, 32);
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0x001020 });
+    const ringMesh = new THREE.Mesh(ringGeo, ringMat);
+    ringMesh.rotation.x = -Math.PI / 2;
+    ringMesh.position.y = 0.03;
+    scene.add(ringMesh);
+
+    // Obstacle Pillars in Environment
+    for (let i = 0; i < 18; i++) {
+      const angle = (i / 18) * Math.PI * 2;
+      const radius = 25 + Math.random() * 35;
+      const pillarH = 10 + Math.random() * 20;
+      const pillarGeo = new THREE.CylinderGeometry(1.2, 1.2, pillarH, 12);
+      const pillarMat = new THREE.MeshStandardMaterial({
+        color: 0x0a1224,
+        roughness: 0.8,
+        metalness: 0.2,
+      });
+      const pillar = new THREE.Mesh(pillarGeo, pillarMat);
+      pillar.position.set(Math.cos(angle) * radius, pillarH / 2, Math.sin(angle) * radius);
+      pillar.castShadow = true;
+      pillar.receiveShadow = true;
+      scene.add(pillar);
+
+      // Warning Beacon on Pillar Top
+      const beaconGeo = new THREE.SphereGeometry(0.3, 8, 8);
+      const beaconMat = new THREE.MeshBasicMaterial({ color: 0xff3366 });
+      const beacon = new THREE.Mesh(beaconGeo, beaconMat);
+      beacon.position.set(Math.cos(angle) * radius, pillarH + 0.3, Math.sin(angle) * radius);
+      scene.add(beacon);
+    }
+
+    // Build 3D Drone Model from Builder components
+    const droneGroup = new THREE.Group();
+    simRef.current.rotors = [];
+
+    // Main Center Chassis
+    const bodyGeo = new THREE.BoxGeometry(0.8, 0.25, 0.8);
+    const bodyMat = new THREE.MeshStandardMaterial({
+      color: 0x00f0ff,
+      metalness: 0.8,
+      roughness: 0.2,
+    });
+    const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
+    bodyMesh.castShadow = true;
+    droneGroup.add(bodyMesh);
+
+    // Central Canopy Dome
+    const domeGeo = new THREE.SphereGeometry(0.28, 16, 16, 0, Math.PI * 2, 0, Math.PI / 2);
+    const domeMat = new THREE.MeshStandardMaterial({
+      color: 0x00d2ff,
+      roughness: 0.1,
+      metalness: 0.9,
+    });
+    const dome = new THREE.Mesh(domeGeo, domeMat);
+    dome.position.y = 0.12;
+    droneGroup.add(dome);
+
+    // 4 Arms & Rotors
+    const armMat = new THREE.MeshStandardMaterial({ color: 0x070c18, metalness: 0.9 });
+    const motorMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, metalness: 0.95 });
+    const bladeMat = new THREE.MeshStandardMaterial({ color: 0x00f0ff, metalness: 0.4 });
+
+    const armOffsets = [
+      { x: 0.9, z: 0.9 },
+      { x: -0.9, z: 0.9 },
+      { x: 0.9, z: -0.9 },
+      { x: -0.9, z: -0.9 },
+    ];
+
+    armOffsets.forEach((pos, idx) => {
+      // Carbon Arm
+      const armGeo = new THREE.BoxGeometry(1.2, 0.08, 0.08);
+      const arm = new THREE.Mesh(armGeo, armMat);
+      arm.position.set(pos.x / 2, 0, pos.z / 2);
+      arm.lookAt(pos.x, 0, pos.z);
+      droneGroup.add(arm);
+
+      // Motor Canister
+      const motorGeo = new THREE.CylinderGeometry(0.18, 0.18, 0.22, 16);
+      const motor = new THREE.Mesh(motorGeo, motorMat);
+      motor.position.set(pos.x, 0.1, pos.z);
+      droneGroup.add(motor);
+
+      // Rotor Blades
+      const rotorGroup = new THREE.Group();
+      rotorGroup.position.set(pos.x, 0.22, pos.z);
+
+      const b1 = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.02, 0.12), bladeMat);
+      const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.02, 0.95), bladeMat);
+      rotorGroup.add(b1);
+      rotorGroup.add(b2);
+
+      droneGroup.add(rotorGroup);
+      simRef.current.rotors.push(rotorGroup);
+    });
+
+    // Landing Gear Skids
+    const skidMat = new THREE.MeshStandardMaterial({ color: 0x000000 });
+    const skidL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.35, 1.1), skidMat);
+    skidL.position.set(0.45, -0.15, 0);
+    const skidR = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.35, 1.1), skidMat);
+    skidR.position.set(-0.45, -0.15, 0);
+    droneGroup.add(skidL);
+    droneGroup.add(skidR);
+
+    droneGroup.position.set(0, 0.3, 0);
+    scene.add(droneGroup);
+    simRef.current.droneObj = droneGroup;
+
+    // Simulation Clock & Physics Loop
+    const clock = new THREE.Clock();
+    let lastHudTime = 0;
+
+    const animate = () => {
+      simRef.current.animFrame = requestAnimationFrame(animate);
+      const delta = Math.min(clock.getDelta(), 0.05);
+      const now = clock.getElapsedTime();
+
+      const p = simRef.current.physics;
+      const keys = simRef.current.keys;
+      const totalMass = p.mass + p.extraMass;
+
+      // Handle Manual Flight Inputs
+      if (keys['Space']) {
+        p.targetThrottle = Math.min(1.0, p.targetThrottle + 0.8 * delta);
+        p.hoverMode = false;
+      } else if (keys['ShiftLeft'] || keys['ShiftRight']) {
+        p.targetThrottle = Math.max(0.0, p.targetThrottle - 0.8 * delta);
+        p.hoverMode = false;
+      }
+
+      // Smooth throttle response
+      p.throttle += (p.targetThrottle - p.throttle) * 6.0 * delta;
+
+      // Auto-Hover Controller
+      if (p.hoverMode) {
+        const altErr = p.targetAlt - p.pos.y;
+        const hoverThrottle = Math.min(Math.max(0.42 + altErr * 0.25 - p.vel.y * 0.3, 0.0), 0.95);
+        p.targetThrottle = hoverThrottle;
+      }
+
+      // Attitude & Steering Controls
+      let targetPitch = 0;
+      let targetRoll = 0;
+      let targetYawRate = 0;
+
+      if (keys['KeyW']) targetPitch = -0.35;
+      if (keys['KeyS']) targetPitch = 0.35;
+      if (keys['KeyA']) targetRoll = -0.35;
+      if (keys['KeyD']) targetRoll = 0.35;
+      if (keys['KeyQ']) targetYawRate = 1.8;
+      if (keys['KeyE']) targetYawRate = -1.8;
+
+      p.rot.x += (targetPitch - p.rot.x) * 4.0 * delta;
+      p.rot.z += (targetRoll - p.rot.z) * 4.0 * delta;
+      p.rot.y += targetYawRate * delta;
+
+      // Forces & Accelerations
+      const thrustMagnitude = p.throttle * p.maxThrust;
+      const thrustVector = new THREE.Vector3(0, thrustMagnitude, 0);
+      const euler = new THREE.Euler(p.rot.x, p.rot.y, p.rot.z, 'YXZ');
+      thrustVector.applyEuler(euler);
+
+      // Total Acceleration
+      const accel = new THREE.Vector3();
+      accel.copy(thrustVector).divideScalar(totalMass);
+      accel.y += p.gravity;
+      accel.add(p.wind);
+
+      // Drag
+      accel.x -= p.vel.x * p.linearDrag;
+      accel.y -= p.vel.y * 0.4;
+      accel.z -= p.vel.z * p.linearDrag;
+
+      // Integrate Velocity & Position
+      p.vel.addScaledVector(accel, delta);
+      p.pos.addScaledVector(p.vel, delta);
+
+      // Ground Collision
+      if (p.pos.y < 0.3) {
+        p.pos.y = 0.3;
+        p.vel.y = Math.max(0, p.vel.y);
+        p.vel.x *= 0.8;
+        p.vel.z *= 0.8;
+        p.rot.x *= 0.85;
+        p.rot.z *= 0.85;
+      }
+
+      // Update 3D Object
+      droneGroup.position.copy(p.pos);
+      droneGroup.rotation.set(p.rot.x, p.rot.y, p.rot.z);
+
+      // Spin Rotors
+      const rpm = p.throttle * 6500;
+      const rotorSpeed = (rpm / 60) * Math.PI * 2 * delta;
+      simRef.current.rotors.forEach((rotor, idx) => {
+        rotor.rotation.y += (idx % 2 === 0 ? 1 : -1) * rotorSpeed;
+      });
+
+      // Engine Sound Synth Modulation
+      if (simRef.current.audioCtx && simRef.current.osc1) {
+        const baseFreq = 120 + p.throttle * 420;
+        simRef.current.osc1.frequency.setValueAtTime(baseFreq, simRef.current.audioCtx.currentTime);
+        simRef.current.osc2.frequency.setValueAtTime(baseFreq * 2, simRef.current.audioCtx.currentTime);
+        simRef.current.gainNode.gain.setValueAtTime(0.02 + p.throttle * 0.08, simRef.current.audioCtx.currentTime);
+      }
+
+      // Camera Positioning Modes
+      if (camMode === 'chase') {
+        const offset = new THREE.Vector3(0, 2.2, 5.5);
+        offset.applyEuler(new THREE.Euler(0, p.rot.y, 0));
+        camera.position.copy(p.pos).add(offset);
+        camera.lookAt(p.pos.x, p.pos.y + 0.4, p.pos.z);
+      } else if (camMode === 'cockpit') {
+        const fpvOffset = new THREE.Vector3(0, 0.25, 0.35);
+        fpvOffset.applyEuler(euler);
+        camera.position.copy(p.pos).add(fpvOffset);
+        const forward = new THREE.Vector3(0, 0, 10).applyEuler(euler);
+        camera.lookAt(camera.position.clone().add(forward));
+      } else if (camMode === 'top') {
+        camera.position.set(p.pos.x, p.pos.y + 18, p.pos.z);
+        camera.lookAt(p.pos);
+      } else if (camMode === 'orbit') {
+        const orbitRadius = 8;
+        const camX = p.pos.x + Math.sin(now * 0.4) * orbitRadius;
+        const camZ = p.pos.z + Math.cos(now * 0.4) * orbitRadius;
+        camera.position.set(camX, p.pos.y + 3.5, camZ);
+        camera.lookAt(p.pos);
+      }
+
+      // Throttle HUD State updates to 10Hz
+      if (now - lastHudTime > 0.08) {
+        lastHudTime = now;
+        const hSpd = Math.sqrt(p.vel.x ** 2 + p.vel.z ** 2) * 3.6;
+        const isAirborne = p.pos.y > 0.35;
+
+        let flightMode = 'GROUND IDLE';
+        if (p.hoverMode) flightMode = 'AUTO-HOVER ACTIVE';
+        else if (isAirborne) flightMode = 'AIRBORNE FLIGHT';
+
+        setHud({
+          altitude: parseFloat(p.pos.y.toFixed(1)),
+          speed: parseFloat(hSpd.toFixed(1)),
+          vSpd: parseFloat(p.vel.y.toFixed(1)),
+          rpm: Math.round(rpm),
+          pitch: parseFloat(((-p.rot.x * 180) / Math.PI).toFixed(1)),
+          roll: parseFloat(((p.rot.z * 180) / Math.PI).toFixed(1)),
+          yaw: Math.round(((p.rot.y * 180) / Math.PI) % 360),
+          throttle: Math.round(p.throttle * 100),
+          flightMode,
+        });
+      }
+
+      renderer.render(scene, camera);
+    };
+    animate();
+
+    // Window Resize Handler
+    const handleResize = () => {
+      if (!mountRef.current || !simRef.current.renderer || !simRef.current.camera) return;
+      const w = mountRef.current.clientWidth;
+      const h = mountRef.current.clientHeight;
+      simRef.current.camera.aspect = w / h;
+      simRef.current.camera.updateProjectionMatrix();
+      simRef.current.renderer.setSize(w, h);
+    };
+    window.addEventListener('resize', handleResize);
+
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      if (simRef.current.animFrame) cancelAnimationFrame(simRef.current.animFrame);
+      if (simRef.current.audioCtx) {
+        try { simRef.current.audioCtx.close(); } catch (e) {}
+      }
+      renderer.dispose();
+    };
+  }, [camMode]);
+
+  // Flight Control Actions
+  const toggleHover = () => {
+    const p = simRef.current.physics;
+    p.hoverMode = !p.hoverMode;
+    if (p.hoverMode) {
+      p.targetAlt = Math.max(1.5, p.pos.y);
+    }
+  };
+
+  const autoTakeoff = () => {
+    const p = simRef.current.physics;
+    p.hoverMode = true;
+    p.targetAlt = 5.0;
+    p.targetThrottle = 0.55;
+  };
+
+  const autoLand = () => {
+    const p = simRef.current.physics;
+    p.hoverMode = true;
+    p.targetAlt = 0.3;
+  };
+
+  const resetPosition = () => {
+    const p = simRef.current.physics;
+    p.pos.set(0, 0.3, 0);
+    p.vel.set(0, 0, 0);
+    p.rot.set(0, 0, 0);
+    p.throttle = 0;
+    p.targetThrottle = 0;
+    p.hoverMode = false;
+    p.extraMass = 0;
+    p.wind.set(0, 0, 0);
+    setScenarioInfo({ active: false, title: '', countdown: 0, windText: '0.0 km/h', payloadText: '0.0 kg', pidStatus: 'NOMINAL STABLE' });
+  };
+
+  // Scenario Triggers
+  const startScenario = (type) => {
+    const p = simRef.current.physics;
+
+    if (type === 'climb') {
+      p.hoverMode = false;
+      p.targetThrottle = 1.0;
+      setScenarioInfo({
+        active: true,
+        title: '🏔️ High Altitude Climb (Target: 25m)',
+        countdown: 6,
+        windText: '0.0 km/h',
+        payloadText: '0.0 kg',
+        pidStatus: 'CLIMBING (100% THRUST)',
+      });
+      let cd = 6;
+      const t = setInterval(() => {
+        cd--;
+        if (cd <= 0) {
+          clearInterval(t);
+          p.hoverMode = true;
+          p.targetAlt = 25.0;
+          setScenarioInfo((prev) => ({ ...prev, active: false, pidStatus: 'ALTITUDE REACHED & HOLD' }));
+        } else {
+          setScenarioInfo((prev) => ({ ...prev, countdown: cd }));
+        }
+      }, 1000);
+    } else if (type === 'payload') {
+      p.extraMass = 1.5;
+      p.hoverMode = true;
+      p.targetAlt = Math.max(2.5, p.pos.y);
+      setScenarioInfo({
+        active: true,
+        title: '📦 Heavy Payload Load Test (+1.5 kg)',
+        countdown: 8,
+        windText: '0.0 km/h',
+        payloadText: '1.5 kg (Payload Attached)',
+        pidStatus: 'COMPENSATING HIGHER TORQUE',
+      });
+    } else if (type === 'wind') {
+      p.wind.set(12.0, 0, 8.0);
+      p.hoverMode = true;
+      p.targetAlt = Math.max(3.0, p.pos.y);
+      setScenarioInfo({
+        active: true,
+        title: '💨 Wind Shear Turbulence (15 m/s)',
+        countdown: 10,
+        windText: '54.0 km/h (Crosswind)',
+        payloadText: '0.0 kg',
+        pidStatus: 'PID ATTITUDE CORRECTION ACTIVE',
+      });
+      let cd = 10;
+      const t = setInterval(() => {
+        cd--;
+        if (cd <= 0) {
+          clearInterval(t);
+          p.wind.set(0, 0, 0);
+          setScenarioInfo((prev) => ({ ...prev, active: false, windText: '0.0 km/h (Calm)', pidStatus: 'RECOVERED STABLE' }));
+        } else {
+          setScenarioInfo((prev) => ({ ...prev, countdown: cd }));
+        }
+      }, 1000);
+    } else if (type === 'motor_fail') {
+      p.maxThrust = 26.0;
+      setScenarioInfo({
+        active: true,
+        title: '⚠️ Motor Failure Emergency (ESC Desync)',
+        countdown: 8,
+        windText: '0.0 km/h',
+        payloadText: '0.0 kg',
+        pidStatus: 'EMERGENCY TRIM APPLIED',
+      });
+      setTimeout(() => {
+        p.maxThrust = 36.0;
+        setScenarioInfo((prev) => ({ ...prev, active: false, pidStatus: 'SYSTEM RESTORED' }));
+      }, 8000);
+    } else if (type === 'rtl') {
+      p.hoverMode = true;
+      p.targetAlt = 6.0;
+      setScenarioInfo({
+        active: true,
+        title: '🏠 Failsafe Return-to-Launch (RTL)',
+        countdown: 8,
+        windText: '0.0 km/h',
+        payloadText: '0.0 kg',
+        pidStatus: 'NAVIGATING TO HOME HELIPAD',
+      });
+      setTimeout(() => {
+        p.pos.set(0, 4.0, 0);
+        autoLand();
+      }, 4000);
+    }
+  };
+
+  // Autonomous Mission Handlers
+  const handleAddWaypoint = () => {
+    setWaypoints([
+      ...waypoints,
+      { x: waypointInput.x, y: waypointInput.y, z: waypointInput.z, label: `WP${waypoints.length + 1}` },
+    ]);
+  };
+
+  const handleDispatchMission = () => {
+    if (waypoints.length === 0) return;
+    setMissionDispatched(true);
+    const p = simRef.current.physics;
+    p.hoverMode = true;
+
+    let currentWpIdx = 0;
+    const wpTimer = setInterval(() => {
+      if (currentWpIdx >= waypoints.length) {
+        clearInterval(wpTimer);
+        setMissionDispatched(false);
+        autoLand();
+        return;
+      }
+      const target = waypoints[currentWpIdx];
+      p.targetAlt = target.y;
+      p.pos.x = target.x;
+      p.pos.z = target.z;
+      currentWpIdx++;
+    }, 3000);
+  };
+
+  // Black Book Benchmark Runner
+  const allBenchmarks = [
     ...(SIMULATION_TESTS.Basic || []),
     ...(SIMULATION_TESTS.Advanced || []),
     ...(SIMULATION_TESTS.Extreme || []),
   ];
-  const activeTest = allTests.find((t) => t.id === selectedTestId) || allTests[0];
+  const activeBenchmark = allBenchmarks.find((b) => b.id === selectedBenchmarkId) || allBenchmarks[0];
 
-  // Simulation timer
   useEffect(() => {
     let interval = null;
-    if (isRunning) {
+    if (isBenchmarkRunning) {
+      const p = simRef.current.physics;
+      p.hoverMode = true;
+      p.targetAlt = 2.5;
+
       interval = setInterval(() => {
-        setSimProgress((prev) => {
+        setBenchmarkProgress((prev) => {
           if (prev >= 100) {
-            setIsRunning(false);
-            setTestStatus('Passed');
+            setIsBenchmarkRunning(false);
+            setBenchmarkStatus('Passed');
             return 100;
           }
-          return prev + 2; // ~5 seconds simulation loop
+          return prev + 2;
         });
-      }, 100);
+      }, 80);
     }
     return () => {
       if (interval) clearInterval(interval);
     };
-  }, [isRunning]);
+  }, [isBenchmarkRunning]);
 
-  // Run Selected Test button click
-  const handleRunTest = () => {
-    setSimProgress(0);
-    setTestStatus('Running');
-    setIsRunning(true);
+  const handleRunBenchmark = () => {
+    setBenchmarkProgress(0);
+    setBenchmarkStatus('Running');
+    setIsBenchmarkRunning(true);
   };
-
-  // Toggle Play / Pause on timeline
-  const handleTogglePlay = () => {
-    if (testStatus === 'Passed' && simProgress >= 100) {
-      setSimProgress(0);
-      setTestStatus('Running');
-      setIsRunning(true);
-      return;
-    }
-    setIsRunning(!isRunning);
-    if (!isRunning && testStatus === 'Ready') {
-      setTestStatus('Running');
-    }
-  };
-
-  // Reset Test
-  const handleResetTest = () => {
-    setIsRunning(false);
-    setSimProgress(0);
-    setTestStatus('Ready');
-  };
-
-  // Select test
-  const handleSelectTest = (testId) => {
-    setSelectedTestId(testId);
-    setIsRunning(false);
-    setSimProgress(0);
-    setTestStatus('Ready');
-  };
-
-  const ActiveIcon = TEST_ICONS[activeTest.id] || Target;
 
   return (
     <div style={{
       display: 'grid',
-      gridTemplateColumns: '320px 1fr 340px',
+      gridTemplateColumns: '1fr 380px',
       height: 'calc(100vh - 61px)',
       background: '#070a12',
       color: '#f1f5f9',
       overflow: 'hidden',
     }}>
-      {/* ================= LEFT PANEL: TEST LIBRARY ================= */}
+      {/* ================= LEFT MAIN: 3D FLIGHT VIEWPORT & TELEMETRY ================= */}
       <div style={{
         display: 'flex',
         flexDirection: 'column',
-        background: '#0a0f1d',
-        borderRight: '1px solid #162032',
+        position: 'relative',
+        height: '100%',
         overflow: 'hidden',
       }}>
-        {/* Panel Header */}
+        {/* 3D Viewport Box */}
         <div style={{
-          padding: '18px 20px 14px',
-          borderBottom: '1px solid #162032',
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#1ae5be', boxShadow: '0 0 8px #1ae5be' }} />
-            <h2 style={{ fontSize: '1.05rem', fontWeight: 600, color: '#f8fafc', margin: 0 }}>
-              Test Library
-            </h2>
-          </div>
-          <p style={{ fontSize: '0.74rem', color: '#64748b', marginTop: '4px', margin: 0 }}>
-            Standard aerodynamic & stability benchmarks
-          </p>
-        </div>
-
-        {/* Category Filter Pills: Basic, Advanced, Extreme */}
-        <div style={{
-          display: 'flex',
-          gap: '8px',
-          padding: '14px 18px',
-          borderBottom: '1px solid #162032',
-          background: '#070a14',
-        }}>
-          {['Basic', 'Advanced', 'Extreme'].map((cat) => {
-            const isActive = activeCategory === cat;
-            return (
-              <button
-                key={cat}
-                onClick={() => setActiveCategory(cat)}
-                style={{
-                  flex: 1,
-                  padding: '6px 0',
-                  textAlign: 'center',
-                  borderRadius: '16px',
-                  fontSize: '0.78rem',
-                  fontWeight: 500,
-                  cursor: 'pointer',
-                  border: isActive ? '1px solid #1ae5be' : '1px solid #1e293b',
-                  background: isActive ? '#7dd3fc' : 'rgba(255, 255, 255, 0.03)',
-                  color: isActive ? '#070a12' : '#94a3b8',
-                  transition: 'all 0.15s ease',
-                }}
-              >
-                {cat}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Test Cards List */}
-        <div style={{
+          position: 'relative',
           flex: 1,
-          overflowY: 'auto',
-          padding: '14px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '12px',
+          width: '100%',
+          overflow: 'hidden',
+          background: '#060b17',
         }}>
-          {(SIMULATION_TESTS[activeCategory] || []).map((test) => {
-            const isSelected = selectedTestId === test.id;
-            const Icon = TEST_ICONS[test.id] || Target;
+          {/* Canvas Mount */}
+          <div ref={mountRef} style={{ width: '100%', height: '100%' }} />
 
-            return (
-              <div
-                key={test.id}
-                onClick={() => handleSelectTest(test.id)}
+          {/* Top Bar inside Canvas (matching user screenshot) */}
+          <div style={{
+            position: 'absolute',
+            top: '16px',
+            left: '20px',
+            right: '20px',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            zIndex: 10,
+            pointerEvents: 'none',
+          }}>
+            {/* Title / Hint */}
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              color: '#f1f5f9',
+              fontSize: '0.88rem',
+              fontWeight: 600,
+              background: 'rgba(7, 10, 18, 0.8)',
+              padding: '7px 16px',
+              borderRadius: '8px',
+              backdropFilter: 'blur(8px)',
+              border: '1px solid rgba(255, 255, 255, 0.08)',
+              pointerEvents: 'auto',
+            }}>
+              <PlaneTakeoff size={16} style={{ color: '#1ae5be' }} />
+              <span>3D Flight Environment (Press SPACE to Fly)</span>
+            </div>
+
+            {/* Quick Action Buttons (Audio, Cam, Reset) */}
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '10px',
+              pointerEvents: 'auto',
+            }}>
+              {/* Engine Audio Toggle Button (Turns glowing bright green when ON!) */}
+              <button
+                onClick={toggleAudio}
                 style={{
-                  display: 'flex',
-                  gap: '12px',
-                  padding: '14px',
-                  background: isSelected ? 'rgba(26, 229, 190, 0.06)' : '#0d1526',
-                  borderRadius: '12px',
-                  border: isSelected ? '1px solid #1ae5be' : '1px solid #1a253a',
-                  boxShadow: isSelected ? '0 0 16px rgba(26, 229, 190, 0.15)' : 'none',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '7px 14px',
+                  borderRadius: '8px',
+                  fontSize: '0.8rem',
+                  fontWeight: 600,
                   cursor: 'pointer',
-                  transition: 'all 0.18s ease',
+                  border: audioEnabled ? '1px solid #10b981' : '1px solid #1e293b',
+                  background: audioEnabled ? '#10b981' : 'rgba(10, 16, 28, 0.85)',
+                  color: audioEnabled ? '#05141b' : '#94a3b8',
+                  boxShadow: audioEnabled ? '0 0 16px rgba(16, 185, 129, 0.6)' : 'none',
+                  transition: 'all 0.2s ease',
                 }}
               >
-                {/* Icon Box */}
-                <div style={{
-                  width: '40px',
-                  height: '40px',
-                  borderRadius: '10px',
-                  background: isSelected ? '#1ae5be' : 'rgba(26, 229, 190, 0.12)',
-                  color: isSelected ? '#070a12' : '#1ae5be',
-                  display: 'flex',
+                {audioEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}
+                <span>Engine Audio: {audioEnabled ? 'ON' : 'OFF'}</span>
+              </button>
+
+              {/* Camera Mode Toggle Button */}
+              <button
+                onClick={() => {
+                  const modes = ['chase', 'cockpit', 'orbit', 'top'];
+                  const next = modes[(modes.indexOf(camMode) + 1) % modes.length];
+                  setCamMode(next);
+                }}
+                style={{
+                  display: 'inline-flex',
                   alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0,
-                }}>
-                  <Icon size={20} />
-                </div>
+                  gap: '6px',
+                  padding: '7px 14px',
+                  borderRadius: '8px',
+                  fontSize: '0.8rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  background: 'rgba(10, 16, 28, 0.85)',
+                  border: '1px solid #1e293b',
+                  color: '#f1f5f9',
+                }}
+              >
+                <Video size={16} style={{ color: '#1ae5be' }} />
+                <span>Cam: {camMode.toUpperCase()}</span>
+              </button>
 
-                {/* Details */}
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'baseline',
-                  }}>
-                    <h4 style={{
-                      fontSize: '0.88rem',
-                      fontWeight: 600,
-                      color: isSelected ? '#ffffff' : '#f1f5f9',
-                      margin: 0,
-                    }}>
-                      {test.name}
-                    </h4>
-                    <span style={{
-                      fontSize: '0.7rem',
-                      color: '#64748b',
-                      fontFamily: 'monospace',
-                    }}>
-                      {test.duration}
-                    </span>
-                  </div>
-                  <p style={{
-                    fontSize: '0.74rem',
-                    color: '#94a3b8',
-                    marginTop: '4px',
-                    lineHeight: 1.35,
-                    margin: 0,
-                  }}>
-                    {test.description}
-                  </p>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+              {/* Reset Helipad Button */}
+              <button
+                onClick={resetPosition}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '7px 14px',
+                  borderRadius: '8px',
+                  fontSize: '0.8rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  background: 'rgba(10, 16, 28, 0.85)',
+                  border: '1px solid #1e293b',
+                  color: '#94a3b8',
+                }}
+              >
+                <RotateCcw size={15} />
+                <span>Reset</span>
+              </button>
+            </div>
+          </div>
 
-        {/* Bottom Run Test Button (prominent cyan button matching Figure 7.6) */}
-        <div style={{ padding: '16px', background: '#070a14', borderTop: '1px solid #162032' }}>
-          <button
-            onClick={handleRunTest}
-            disabled={isRunning}
-            style={{
-              width: '100%',
-              padding: '12px',
-              borderRadius: '24px',
-              background: isRunning ? 'rgba(26, 229, 190, 0.3)' : '#1ae5be',
-              border: 'none',
-              color: '#070a12',
-              fontSize: '0.92rem',
-              fontWeight: 700,
-              cursor: isRunning ? 'not-allowed' : 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '8px',
-              transition: 'all 0.2s',
-              boxShadow: isRunning ? 'none' : '0 0 20px rgba(26, 229, 190, 0.4)',
-            }}
-          >
-            {isRunning ? (
-              <>Running Simulation ({simProgress}%)...</>
-            ) : (
-              <>Run Selected Test</>
-            )}
-          </button>
-        </div>
-      </div>
-
-      {/* ================= CENTER PANEL: SIMULATION VIEW ================= */}
-      <div style={{ position: 'relative', height: '100%', overflow: 'hidden' }}>
-        {/* Floating Top Left Active Test Pill inside Canvas */}
-        <div style={{
-          position: 'absolute',
-          top: '20px',
-          left: '20px',
-          zIndex: 10,
-          background: 'rgba(10, 16, 28, 0.88)',
-          backdropFilter: 'blur(10px)',
-          border: '1px solid #1e293b',
-          borderRadius: '12px',
-          padding: '10px 16px',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '12px',
-          boxShadow: '0 8px 24px rgba(0, 0, 0, 0.4)',
-        }}>
+          {/* Cockpit HUD Overlays (Matching screenshot) */}
           <div style={{
-            width: '32px',
-            height: '32px',
-            borderRadius: '8px',
-            background: 'rgba(26, 229, 190, 0.15)',
-            color: '#1ae5be',
+            position: 'absolute',
+            top: '70px',
+            left: '20px',
+            right: '20px',
             display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
+            justifyContent: 'space-between',
+            alignItems: 'flex-start',
+            pointerEvents: 'none',
+            zIndex: 10,
           }}>
-            <ActiveIcon size={18} />
-          </div>
-          <div>
-            <div style={{ fontSize: '0.88rem', fontWeight: 600, color: '#ffffff' }}>
-              {activeTest.name}
+            {/* Left HUD Panel */}
+            <div style={{
+              background: 'rgba(7, 12, 24, 0.88)',
+              backdropFilter: 'blur(10px)',
+              border: '1px solid rgba(0, 240, 255, 0.3)',
+              borderRadius: '10px',
+              padding: '10px 16px',
+              fontFamily: 'monospace',
+              fontSize: '0.78rem',
+              color: '#00f0ff',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '4px',
+              boxShadow: '0 8px 24px rgba(0, 0, 0, 0.4)',
+            }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '20px' }}>
+                <span>ALTITUDE:</span> <span style={{ color: '#fff', fontWeight: 700 }}>{hud.altitude} m</span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '20px' }}>
+                <span>SPEED:</span> <span style={{ color: '#fff', fontWeight: 700 }}>{hud.speed} km/h</span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '20px' }}>
+                <span>VERT SPEED:</span> <span style={{ color: '#fff', fontWeight: 700 }}>{hud.vSpd} m/s</span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '20px' }}>
+                <span>ROTOR RPM:</span> <span style={{ color: '#fff', fontWeight: 700 }}>{hud.rpm} RPM</span>
+              </div>
             </div>
-            <div style={{ fontSize: '0.72rem', color: '#64748b' }}>
-              {activeTest.category} • {activeTest.duration}
+
+            {/* Center Flight Mode Pill Badge */}
+            <div style={{
+              background: hud.flightMode === 'AUTO-HOVER ACTIVE'
+                ? 'linear-gradient(135deg, rgba(0, 240, 255, 0.25), rgba(16, 185, 129, 0.25))'
+                : hud.flightMode === 'AIRBORNE FLIGHT'
+                ? 'rgba(0, 240, 255, 0.2)'
+                : 'rgba(255, 255, 255, 0.06)',
+              border: hud.flightMode === 'AUTO-HOVER ACTIVE' ? '1px solid #10b981' : '1px solid #1e293b',
+              color: hud.flightMode === 'AUTO-HOVER ACTIVE' ? '#10b981' : '#94a3b8',
+              padding: '6px 18px',
+              borderRadius: '20px',
+              fontWeight: 700,
+              fontSize: '0.76rem',
+              letterSpacing: '1px',
+              fontFamily: 'monospace',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              boxShadow: '0 4px 16px rgba(0, 0, 0, 0.4)',
+            }}>
+              <div style={{
+                width: '8px',
+                height: '8px',
+                borderRadius: '50%',
+                background: hud.flightMode === 'AUTO-HOVER ACTIVE' ? '#10b981' : '#64748b',
+                boxShadow: hud.flightMode === 'AUTO-HOVER ACTIVE' ? '0 0 8px #10b981' : 'none',
+              }} />
+              <span>{hud.flightMode}</span>
+            </div>
+
+            {/* Right HUD Panel */}
+            <div style={{
+              background: 'rgba(7, 12, 24, 0.88)',
+              backdropFilter: 'blur(10px)',
+              border: '1px solid rgba(0, 240, 255, 0.3)',
+              borderRadius: '10px',
+              padding: '10px 16px',
+              fontFamily: 'monospace',
+              fontSize: '0.78rem',
+              color: '#00f0ff',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '4px',
+              boxShadow: '0 8px 24px rgba(0, 0, 0, 0.4)',
+            }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '20px' }}>
+                <span>PITCH:</span> <span style={{ color: '#fff', fontWeight: 700 }}>{hud.pitch}°</span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '20px' }}>
+                <span>ROLL:</span> <span style={{ color: '#fff', fontWeight: 700 }}>{hud.roll}°</span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '20px' }}>
+                <span>YAW:</span> <span style={{ color: '#fff', fontWeight: 700 }}>{hud.yaw}°</span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '20px' }}>
+                <span>THROTTLE:</span> <span style={{ color: '#fff', fontWeight: 700 }}>{hud.throttle}%</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom Keyboard Hint Bar */}
+          <div style={{
+            position: 'absolute',
+            bottom: '16px',
+            left: '20px',
+            right: '20px',
+            display: 'flex',
+            justifyContent: 'center',
+            pointerEvents: 'none',
+            zIndex: 10,
+          }}>
+            <div style={{
+              background: 'rgba(7, 12, 24, 0.85)',
+              backdropFilter: 'blur(10px)',
+              border: '1px solid #1e293b',
+              borderRadius: '20px',
+              padding: '6px 20px',
+              fontFamily: 'monospace',
+              fontSize: '0.74rem',
+              color: '#94a3b8',
+              whiteSpace: 'nowrap',
+            }}>
+              Hold <strong style={{ color: '#1ae5be' }}>SPACE</strong> to ascend | <strong style={{ color: '#1ae5be' }}>W/A/S/D</strong> to steer | <strong style={{ color: '#1ae5be' }}>Q/E</strong> to rotate | <strong style={{ color: '#1ae5be' }}>H</strong> hover
             </div>
           </div>
         </div>
 
-        {/* 3D Canvas */}
-        <DroneForgeCanvas
-          installedComponents={installedComponents}
-          isSimulating={isRunning || testStatus === 'Passed'}
-          simProgress={simProgress}
-          activeTest={activeTest}
-        />
-
-        {/* Floating Bottom Media Player Timeline Bar (Figure 7.6, 7.7) */}
+        {/* 4 Telemetry Dial Gauges at Bottom */}
         <div style={{
-          position: 'absolute',
-          bottom: '20px',
-          left: '24px',
-          right: '24px',
-          zIndex: 10,
-          background: 'rgba(10, 16, 28, 0.92)',
-          backdropFilter: 'blur(12px)',
-          border: '1px solid #1e293b',
-          borderRadius: '14px',
-          padding: '10px 18px',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '16px',
-          boxShadow: '0 10px 30px rgba(0, 0, 0, 0.5)',
+          display: 'grid',
+          gridTemplateColumns: 'repeat(4, 1fr)',
+          gap: '12px',
+          padding: '12px 20px',
+          background: '#070a14',
+          borderTop: '1px solid #162032',
         }}>
-          {/* Play / Pause Toggle Button */}
-          <button
-            onClick={handleTogglePlay}
-            style={{
-              width: '38px',
-              height: '38px',
+          {[
+            { label: '↕ Flight Altitude', val: hud.altitude, unit: 'm', pct: Math.min(100, (hud.altitude / 30) * 100), color: '#00f0ff' },
+            { label: '⚙ Throttle Power', val: hud.throttle, unit: '%', pct: hud.throttle, color: '#10b981' },
+            { label: '⚡ Rotor Velocity', val: hud.rpm, unit: 'RPM', pct: (hud.rpm / 6500) * 100, color: '#a855f7' },
+            { label: '💨 Horizontal Speed', val: hud.speed, unit: 'km/h', pct: Math.min(100, (hud.speed / 40) * 100), color: '#f59e0b' },
+          ].map((d, i) => (
+            <div key={i} style={{
+              background: '#0d1526',
+              border: '1px solid #192438',
               borderRadius: '8px',
-              background: '#1ae5be',
-              border: 'none',
-              color: '#070a12',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer',
-              boxShadow: '0 0 12px rgba(26, 229, 190, 0.4)',
-              flexShrink: 0,
-            }}
-          >
-            {isRunning ? <Pause size={18} /> : <Play size={18} style={{ marginLeft: '2px' }} />}
-          </button>
-
-          {/* Reset Scrub Button */}
-          <button
-            onClick={handleResetTest}
-            title="Reset flight"
-            style={{
-              width: '32px',
-              height: '32px',
-              borderRadius: '6px',
-              background: 'rgba(255, 255, 255, 0.05)',
-              border: '1px solid #1e293b',
-              color: '#94a3b8',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer',
-              flexShrink: 0,
-            }}
-          >
-            <RotateCcw size={15} />
-          </button>
-
-          {/* Timeline Scrubber / Progress Bar */}
-          <div style={{ flex: 1, position: 'relative' }}>
-            <div style={{
-              height: '8px',
-              background: '#131e33',
-              borderRadius: '4px',
-              overflow: 'hidden',
-              cursor: 'pointer',
-            }}
-            onClick={(e) => {
-              const rect = e.currentTarget.getBoundingClientRect();
-              const clickX = e.clientX - rect.left;
-              const newPct = Math.round((clickX / rect.width) * 100);
-              setSimProgress(Math.min(Math.max(newPct, 0), 100));
-            }}
-            >
-              <div style={{
-                height: '100%',
-                width: `${simProgress}%`,
-                background: 'linear-gradient(90deg, #1ae5be, #8b5cf6)',
-                transition: isRunning ? 'width 0.1s linear' : 'width 0.2s ease',
-                boxShadow: '0 0 12px rgba(26, 229, 190, 0.6)',
-              }} />
+              padding: '10px 14px',
+            }}>
+              <div style={{ fontSize: '0.7rem', color: '#64748b', textTransform: 'uppercase', marginBottom: '4px' }}>
+                {d.label}
+              </div>
+              <div style={{ fontFamily: 'monospace', fontSize: '1.15rem', fontWeight: 700, color: '#ffffff' }}>
+                {d.val} <span style={{ fontSize: '0.72rem', color: '#94a3b8' }}>{d.unit}</span>
+              </div>
+              <div style={{ width: '100%', height: '4px', background: '#131e33', borderRadius: '2px', marginTop: '6px', overflow: 'hidden' }}>
+                <div style={{
+                  width: `${d.pct}%`,
+                  height: '100%',
+                  background: d.color,
+                  transition: 'width 0.1s ease',
+                  boxShadow: `0 0 8px ${d.color}`,
+                }} />
+              </div>
             </div>
-          </div>
-
-          {/* Percentage */}
-          <div style={{
-            fontSize: '0.84rem',
-            fontFamily: 'monospace',
-            fontWeight: 700,
-            color: '#1ae5be',
-            minWidth: '42px',
-            textAlign: 'right',
-          }}>
-            {simProgress}%
-          </div>
+          ))}
         </div>
       </div>
 
-      {/* ================= RIGHT PANEL: TEST RESULTS ================= */}
+      {/* ================= RIGHT PANEL: CONTROLS, SCENARIOS, MISSION, BENCHMARKS ================= */}
       <div style={{
         display: 'flex',
         flexDirection: 'column',
@@ -458,244 +1050,700 @@ export default function DroneForgeSimulator({
         borderLeft: '1px solid #162032',
         overflow: 'hidden',
       }}>
-        {/* Panel Header */}
+        {/* Tab Switcher Header (matching user screenshot) */}
         <div style={{
-          padding: '18px 20px 14px',
-          borderBottom: '1px solid #162032',
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#c084fc', boxShadow: '0 0 8px #c084fc' }} />
-            <h2 style={{ fontSize: '1.05rem', fontWeight: 600, color: '#f8fafc', margin: 0 }}>
-              Test Results
-            </h2>
-          </div>
-        </div>
-
-        {/* Status Header: Test Status + Badge & Pass Counter */}
-        <div style={{
-          padding: '16px 20px',
-          borderBottom: '1px solid #162032',
           display: 'flex',
-          flexDirection: 'column',
-          gap: '10px',
-        }}>
-          <div style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-          }}>
-            <span style={{ fontSize: '0.88rem', fontWeight: 600, color: '#e2e8f0' }}>
-              Test Status
-            </span>
-            <span style={{
-              fontSize: '0.76rem',
-              fontWeight: 600,
-              padding: '3px 12px',
-              borderRadius: '12px',
-              background: testStatus === 'Passed' ? 'rgba(16, 185, 129, 0.15)' : testStatus === 'Running' ? 'rgba(245, 158, 11, 0.15)' : 'rgba(255, 255, 255, 0.05)',
-              border: testStatus === 'Passed' ? '1px solid #10b981' : testStatus === 'Running' ? '1px solid #f59e0b' : '1px solid #1e293b',
-              color: testStatus === 'Passed' ? '#10b981' : testStatus === 'Running' ? '#f59e0b' : '#94a3b8',
-            }}>
-              {testStatus}
-            </span>
-          </div>
-
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px',
-            fontSize: '0.8rem',
-            color: testStatus === 'Passed' ? '#10b981' : '#64748b',
-            fontWeight: 500,
-          }}>
-            <CheckCircle2 size={15} />
-            <span>{testStatus === 'Passed' ? '4 Pass' : isRunning ? 'Evaluating...' : 'Ready for test run'}</span>
-          </div>
-        </div>
-
-        {/* Quantitative Performance Scorecards (Figure 7.7) */}
-        <div style={{
-          flex: 1,
-          overflowY: 'auto',
-          padding: '16px 20px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '12px',
-        }}>
-          {/* 1. Stability Score */}
-          <div style={{
-            padding: '14px',
-            borderRadius: '10px',
-            background: '#0d1526',
-            border: '1px solid #1a253a',
-          }}>
-            <div style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: '6px',
-            }}>
-              <span style={{ fontSize: '0.78rem', color: '#94a3b8' }}>Stability Score</span>
-              <TrendingUp size={14} style={{ color: '#1ae5be' }} />
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <span style={{ fontSize: '1.45rem', fontWeight: 700, color: '#f8fafc' }}>
-                {testStatus === 'Passed' ? `${activeTest.metrics.stabilityScore}%` : '—'}
-              </span>
-              {testStatus === 'Passed' && (
-                <span style={{
-                  fontSize: '0.68rem',
-                  fontWeight: 700,
-                  color: '#10b981',
-                  background: 'rgba(16, 185, 129, 0.12)',
-                  border: '1px solid rgba(16, 185, 129, 0.3)',
-                  padding: '2px 8px',
-                  borderRadius: '4px',
-                }}>
-                  PASS
-                </span>
-              )}
-            </div>
-          </div>
-
-          {/* 2. Power Efficiency */}
-          <div style={{
-            padding: '14px',
-            borderRadius: '10px',
-            background: '#0d1526',
-            border: '1px solid #1a253a',
-          }}>
-            <div style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: '6px',
-            }}>
-              <span style={{ fontSize: '0.78rem', color: '#94a3b8' }}>Power Efficiency</span>
-              <TrendingUp size={14} style={{ color: '#1ae5be' }} />
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <span style={{ fontSize: '1.45rem', fontWeight: 700, color: '#f8fafc' }}>
-                {testStatus === 'Passed' ? `${activeTest.metrics.powerEfficiency}%` : '—'}
-              </span>
-              {testStatus === 'Passed' && (
-                <span style={{
-                  fontSize: '0.68rem',
-                  fontWeight: 700,
-                  color: '#10b981',
-                  background: 'rgba(16, 185, 129, 0.12)',
-                  border: '1px solid rgba(16, 185, 129, 0.3)',
-                  padding: '2px 8px',
-                  borderRadius: '4px',
-                }}>
-                  PASS
-                </span>
-              )}
-            </div>
-          </div>
-
-          {/* 3. Response Time */}
-          <div style={{
-            padding: '14px',
-            borderRadius: '10px',
-            background: '#0d1526',
-            border: '1px solid #1a253a',
-          }}>
-            <div style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: '6px',
-            }}>
-              <span style={{ fontSize: '0.78rem', color: '#94a3b8' }}>Response Time</span>
-              <TrendingUp size={14} style={{ color: '#1ae5be' }} />
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <span style={{ fontSize: '1.45rem', fontWeight: 700, color: '#f8fafc' }}>
-                {testStatus === 'Passed' ? activeTest.metrics.responseTime : '—'}
-              </span>
-              {testStatus === 'Passed' && (
-                <span style={{
-                  fontSize: '0.68rem',
-                  fontWeight: 700,
-                  color: '#10b981',
-                  background: 'rgba(16, 185, 129, 0.12)',
-                  border: '1px solid rgba(16, 185, 129, 0.3)',
-                  padding: '2px 8px',
-                  borderRadius: '4px',
-                }}>
-                  PASS
-                </span>
-              )}
-            </div>
-          </div>
-
-          {/* 4. Thrust/Weight */}
-          <div style={{
-            padding: '14px',
-            borderRadius: '10px',
-            background: '#0d1526',
-            border: '1px solid #1a253a',
-          }}>
-            <div style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: '6px',
-            }}>
-              <span style={{ fontSize: '0.78rem', color: '#94a3b8' }}>Thrust/Weight</span>
-              <TrendingUp size={14} style={{ color: '#1ae5be' }} />
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <span style={{ fontSize: '1.45rem', fontWeight: 700, color: '#f8fafc' }}>
-                {testStatus === 'Passed' ? activeTest.metrics.thrustWeight : '—'}
-              </span>
-              {testStatus === 'Passed' && (
-                <span style={{
-                  fontSize: '0.68rem',
-                  fontWeight: 700,
-                  color: '#10b981',
-                  background: 'rgba(16, 185, 129, 0.12)',
-                  border: '1px solid rgba(16, 185, 129, 0.3)',
-                  padding: '2px 8px',
-                  borderRadius: '4px',
-                }}>
-                  PASS
-                </span>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Recommendations Card (Figure 7.7) */}
-        <div style={{
-          padding: '16px 20px',
+          borderBottom: '1px solid #162032',
           background: '#070a14',
-          borderTop: '1px solid #162032',
         }}>
-          <h3 style={{
-            fontSize: '0.74rem',
-            fontWeight: 700,
-            letterSpacing: '0.5px',
-            color: '#94a3b8',
-            textTransform: 'uppercase',
-            marginBottom: '8px',
-          }}>
-            Recommendations
-          </h3>
-          <div style={{
-            padding: '12px 14px',
-            borderRadius: '10px',
-            background: '#0d1526',
-            border: '1px solid #1a253a',
-            fontSize: '0.78rem',
-            lineHeight: 1.45,
-            color: testStatus === 'Passed' ? '#94a3b8' : '#64748b',
-          }}>
-            {testStatus === 'Passed'
-              ? activeTest.recommendation
-              : 'Run the selected flight benchmark to compute and validate telemetry and flight controller response.'}
-          </div>
+          {[
+            { id: 'controls', label: 'CONTROLS', icon: Gamepad2 },
+            { id: 'scenarios', label: 'SCENARIOS', icon: Flag },
+            { id: 'mission', label: 'MISSION', icon: MapPin },
+            { id: 'benchmarks', label: 'TESTS', icon: ClipboardCheck },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                style={{
+                  flex: 1,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '6px',
+                  padding: '12px 4px',
+                  background: 'none',
+                  border: 'none',
+                  borderBottom: isActive ? '2px solid #1ae5be' : '2px solid transparent',
+                  color: isActive ? '#1ae5be' : '#64748b',
+                  fontSize: '0.74rem',
+                  fontWeight: 700,
+                  letterSpacing: '0.8px',
+                  cursor: 'pointer',
+                  transition: 'all 0.18s ease',
+                }}
+              >
+                <Icon size={14} />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Tab Content Container */}
+        <div style={{ flex: 1, overflowY: 'auto', padding: '16px' }}>
+          
+          {/* ================= TAB 1: CONTROLS ================= */}
+          {activeTab === 'controls' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              {/* Big Auto Takeoff Button (Cyan gradient matching screenshot) */}
+              <button
+                onClick={autoTakeoff}
+                style={{
+                  width: '100%',
+                  padding: '14px',
+                  borderRadius: '10px',
+                  border: 'none',
+                  background: 'linear-gradient(135deg, #10e6d6, #00d2ff)',
+                  color: '#071321',
+                  fontSize: '0.88rem',
+                  fontWeight: 700,
+                  letterSpacing: '0.8px',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px',
+                  boxShadow: '0 0 16px rgba(16, 230, 214, 0.4)',
+                  transition: 'all 0.2s',
+                }}
+              >
+                <PlaneTakeoff size={18} />
+                <span>AUTO TAKEOFF (HOVER 5M)</span>
+              </button>
+
+              {/* Big Auto Land Safely Button (Orange/Red gradient matching screenshot) */}
+              <button
+                onClick={autoLand}
+                style={{
+                  width: '100%',
+                  padding: '14px',
+                  borderRadius: '10px',
+                  border: 'none',
+                  background: 'linear-gradient(135deg, #f97316, #ef4444)',
+                  color: '#ffffff',
+                  fontSize: '0.88rem',
+                  fontWeight: 700,
+                  letterSpacing: '0.8px',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px',
+                  boxShadow: '0 0 16px rgba(239, 68, 68, 0.35)',
+                  transition: 'all 0.2s',
+                }}
+              >
+                <Anchor size={18} />
+                <span>AUTO LAND SAFELY</span>
+              </button>
+
+              {/* Directional Flight Pad Section */}
+              <div style={{ marginTop: '8px' }}>
+                <div style={{
+                  fontSize: '0.72rem',
+                  color: '#64748b',
+                  letterSpacing: '0.8px',
+                  textTransform: 'uppercase',
+                  fontWeight: 600,
+                  marginBottom: '10px',
+                }}>
+                  ⌖ Directional Flight Pad
+                </div>
+
+                {/* 3x3 Flight Pad Matrix */}
+                <div style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(3, 1fr)',
+                  gap: '8px',
+                }}>
+                  {/* Row 1 */}
+                  <div />
+                  <button
+                    onMouseDown={() => { simRef.current.keys['KeyW'] = true; }}
+                    onMouseUp={() => { simRef.current.keys['KeyW'] = false; }}
+                    onTouchStart={() => { simRef.current.keys['KeyW'] = true; }}
+                    onTouchEnd={() => { simRef.current.keys['KeyW'] = false; }}
+                    style={{
+                      background: '#0d1526',
+                      border: '1px solid #1e293b',
+                      color: '#f1f5f9',
+                      padding: '12px 6px',
+                      borderRadius: '8px',
+                      fontSize: '0.76rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    ↑ Forward (W)
+                  </button>
+                  <div />
+
+                  {/* Row 2 */}
+                  <button
+                    onMouseDown={() => { simRef.current.keys['KeyA'] = true; }}
+                    onMouseUp={() => { simRef.current.keys['KeyA'] = false; }}
+                    onTouchStart={() => { simRef.current.keys['KeyA'] = true; }}
+                    onTouchEnd={() => { simRef.current.keys['KeyA'] = false; }}
+                    style={{
+                      background: '#0d1526',
+                      border: '1px solid #1e293b',
+                      color: '#f1f5f9',
+                      padding: '12px 6px',
+                      borderRadius: '8px',
+                      fontSize: '0.76rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    ← Bank Left (A)
+                  </button>
+
+                  <button
+                    onClick={toggleHover}
+                    style={{
+                      background: 'rgba(26, 229, 190, 0.2)',
+                      border: '1px solid #1ae5be',
+                      color: '#1ae5be',
+                      padding: '12px 6px',
+                      borderRadius: '8px',
+                      fontSize: '0.78rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      gap: '2px',
+                    }}
+                  >
+                    <Anchor size={14} />
+                    <span>Hover</span>
+                  </button>
+
+                  <button
+                    onMouseDown={() => { simRef.current.keys['KeyD'] = true; }}
+                    onMouseUp={() => { simRef.current.keys['KeyD'] = false; }}
+                    onTouchStart={() => { simRef.current.keys['KeyD'] = true; }}
+                    onTouchEnd={() => { simRef.current.keys['KeyD'] = false; }}
+                    style={{
+                      background: '#0d1526',
+                      border: '1px solid #1e293b',
+                      color: '#f1f5f9',
+                      padding: '12px 6px',
+                      borderRadius: '8px',
+                      fontSize: '0.76rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    → Bank Right (D)
+                  </button>
+
+                  {/* Row 3 */}
+                  <button
+                    onMouseDown={() => { simRef.current.keys['KeyQ'] = true; }}
+                    onMouseUp={() => { simRef.current.keys['KeyQ'] = false; }}
+                    onTouchStart={() => { simRef.current.keys['KeyQ'] = true; }}
+                    onTouchEnd={() => { simRef.current.keys['KeyQ'] = false; }}
+                    style={{
+                      background: '#0d1526',
+                      border: '1px solid #1e293b',
+                      color: '#f1f5f9',
+                      padding: '12px 6px',
+                      borderRadius: '8px',
+                      fontSize: '0.74rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    ↺ Yaw Left (Q)
+                  </button>
+
+                  <button
+                    onMouseDown={() => { simRef.current.keys['KeyS'] = true; }}
+                    onMouseUp={() => { simRef.current.keys['KeyS'] = false; }}
+                    onTouchStart={() => { simRef.current.keys['KeyS'] = true; }}
+                    onTouchEnd={() => { simRef.current.keys['KeyS'] = false; }}
+                    style={{
+                      background: '#0d1526',
+                      border: '1px solid #1e293b',
+                      color: '#f1f5f9',
+                      padding: '12px 6px',
+                      borderRadius: '8px',
+                      fontSize: '0.76rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    ↓ Backward (S)
+                  </button>
+
+                  <button
+                    onMouseDown={() => { simRef.current.keys['KeyE'] = true; }}
+                    onMouseUp={() => { simRef.current.keys['KeyE'] = false; }}
+                    onTouchStart={() => { simRef.current.keys['KeyE'] = true; }}
+                    onTouchEnd={() => { simRef.current.keys['KeyE'] = false; }}
+                    style={{
+                      background: '#0d1526',
+                      border: '1px solid #1e293b',
+                      color: '#f1f5f9',
+                      padding: '12px 6px',
+                      borderRadius: '8px',
+                      fontSize: '0.74rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    ↻ Yaw Right (E)
+                  </button>
+                </div>
+
+                {/* Row 4: Throttle UP and DOWN Buttons */}
+                <div style={{
+                  display: 'grid',
+                  gridTemplateColumns: '1fr 1fr',
+                  gap: '8px',
+                  marginTop: '10px',
+                }}>
+                  <button
+                    onMouseDown={() => { simRef.current.keys['Space'] = true; }}
+                    onMouseUp={() => { simRef.current.keys['Space'] = false; }}
+                    onTouchStart={() => { simRef.current.keys['Space'] = true; }}
+                    onTouchEnd={() => { simRef.current.keys['Space'] = false; }}
+                    style={{
+                      background: 'linear-gradient(135deg, #0284c7, #0369a1)',
+                      border: 'none',
+                      color: '#ffffff',
+                      padding: '12px 8px',
+                      borderRadius: '8px',
+                      fontSize: '0.78rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '4px',
+                    }}
+                  >
+                    <span>▲ Throttle UP (Space)</span>
+                  </button>
+
+                  <button
+                    onMouseDown={() => { simRef.current.keys['ShiftLeft'] = true; }}
+                    onMouseUp={() => { simRef.current.keys['ShiftLeft'] = false; }}
+                    onTouchStart={() => { simRef.current.keys['ShiftLeft'] = true; }}
+                    onTouchEnd={() => { simRef.current.keys['ShiftLeft'] = false; }}
+                    style={{
+                      background: 'linear-gradient(135deg, #7c3aed, #5b21b6)',
+                      border: 'none',
+                      color: '#ffffff',
+                      padding: '12px 8px',
+                      borderRadius: '8px',
+                      fontSize: '0.78rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '4px',
+                    }}
+                  >
+                    <span>▼ Throttle DOWN (Shift)</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Keyboard Shortcuts Reference Box (matching screenshot) */}
+              <div style={{
+                marginTop: '10px',
+                background: '#070a14',
+                border: '1px solid #1a253a',
+                borderRadius: '10px',
+                padding: '12px 14px',
+              }}>
+                <div style={{
+                  fontSize: '0.72rem',
+                  fontWeight: 700,
+                  color: '#94a3b8',
+                  letterSpacing: '0.5px',
+                  textTransform: 'uppercase',
+                  marginBottom: '8px',
+                }}>
+                  ⌨ Keyboard Shortcuts
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.76rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: '#64748b' }}>Ascend (Throttle Up):</span>
+                    <span style={{ color: '#00f0ff', fontFamily: 'monospace', fontWeight: 600 }}>Space</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: '#64748b' }}>Descend (Throttle Down):</span>
+                    <span style={{ color: '#00f0ff', fontFamily: 'monospace', fontWeight: 600 }}>Shift</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: '#64748b' }}>Forward / Backward:</span>
+                    <span style={{ color: '#00f0ff', fontFamily: 'monospace', fontWeight: 600 }}>W / S</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: '#64748b' }}>Bank Left / Right:</span>
+                    <span style={{ color: '#00f0ff', fontFamily: 'monospace', fontWeight: 600 }}>A / D</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: '#64748b' }}>Yaw Rotation:</span>
+                    <span style={{ color: '#00f0ff', fontFamily: 'monospace', fontWeight: 600 }}>Q / E</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: '#64748b' }}>Auto-Hover Mode:</span>
+                    <span style={{ color: '#00f0ff', fontFamily: 'monospace', fontWeight: 600 }}>H</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: '#64748b' }}>Takeoff / Land:</span>
+                    <span style={{ color: '#00f0ff', fontFamily: 'monospace', fontWeight: 600 }}>T / L</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ================= TAB 2: SCENARIOS ================= */}
+          {activeTab === 'scenarios' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              {scenarioInfo.active && (
+                <div style={{
+                  background: 'rgba(0, 240, 255, 0.1)',
+                  border: '1px solid #00f0ff',
+                  borderRadius: '10px',
+                  padding: '12px',
+                  fontSize: '0.78rem',
+                }}>
+                  <div style={{ fontWeight: 700, color: '#00f0ff', marginBottom: '4px' }}>
+                    {scenarioInfo.title}
+                  </div>
+                  <div style={{ color: '#94a3b8' }}>Status: {scenarioInfo.pidStatus}</div>
+                  <div style={{ color: '#94a3b8' }}>Wind: {scenarioInfo.windText}</div>
+                </div>
+              )}
+
+              {[
+                { id: 'wind', title: 'Wind Shear Turbulence', desc: 'Simulates 15 m/s turbulent crosswinds testing attitude correction', icon: Wind, color: '#00f0ff' },
+                { id: 'climb', title: 'High Altitude Climb', desc: 'Full throttle climb to 25 meters measuring motor thermals', icon: ArrowUp, color: '#10b981' },
+                { id: 'motor_fail', title: 'Motor Failure Recovery', desc: 'Simulates ESC desync and tests failsafe attitude trim', icon: AlertTriangle, color: '#ef4444' },
+                { id: 'payload', title: 'Heavy Payload Load Test', desc: 'Appends 1.5kg external cargo payload to test lift capacity', icon: Package, color: '#f59e0b' },
+                { id: 'rtl', title: 'Failsafe Return-to-Launch', desc: 'Emergency autonomous navigation returning to home coordinates', icon: Anchor, color: '#a855f7' },
+              ].map((sc) => {
+                const Icon = sc.icon;
+                return (
+                  <div
+                    key={sc.id}
+                    onClick={() => startScenario(sc.id)}
+                    style={{
+                      padding: '12px 14px',
+                      borderRadius: '10px',
+                      background: '#0d1526',
+                      border: '1px solid #1a253a',
+                      cursor: 'pointer',
+                      transition: 'all 0.18s ease',
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.borderColor = sc.color;
+                      e.currentTarget.style.background = '#111b30';
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.borderColor = '#1a253a';
+                      e.currentTarget.style.background = '#0d1526';
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                      <div style={{
+                        width: '32px',
+                        height: '32px',
+                        borderRadius: '8px',
+                        background: 'rgba(255, 255, 255, 0.05)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        color: sc.color,
+                        flexShrink: 0,
+                      }}>
+                        <Icon size={18} />
+                      </div>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontSize: '0.84rem', fontWeight: 600, color: '#f1f5f9' }}>
+                          {sc.title}
+                        </div>
+                        <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '2px' }}>
+                          {sc.desc}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* ================= TAB 3: MISSION ================= */}
+          {activeTab === 'mission' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              <div style={{
+                fontSize: '0.74rem',
+                color: '#94a3b8',
+                lineHeight: 1.4,
+              }}>
+                Autonomous waypoint flight sequencing with GPS terrain guidance.
+              </div>
+
+              {/* Waypoint Coordinates Input */}
+              <div style={{
+                background: '#070a14',
+                border: '1px solid #1a253a',
+                borderRadius: '10px',
+                padding: '12px',
+              }}>
+                <div style={{ fontSize: '0.72rem', fontWeight: 600, color: '#cbd5e1', marginBottom: '8px' }}>
+                  Add Custom Waypoint (m):
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px' }}>
+                  <input
+                    type="number"
+                    placeholder="X (m)"
+                    value={waypointInput.x}
+                    onChange={(e) => setWaypointInput({ ...waypointInput, x: parseFloat(e.target.value) || 0 })}
+                    style={{ padding: '6px', background: '#0d1526', border: '1px solid #1e293b', color: '#fff', borderRadius: '6px', fontSize: '0.76rem', textAlign: 'center' }}
+                  />
+                  <input
+                    type="number"
+                    placeholder="Alt Y (m)"
+                    value={waypointInput.y}
+                    onChange={(e) => setWaypointInput({ ...waypointInput, y: parseFloat(e.target.value) || 0 })}
+                    style={{ padding: '6px', background: '#0d1526', border: '1px solid #1e293b', color: '#fff', borderRadius: '6px', fontSize: '0.76rem', textAlign: 'center' }}
+                  />
+                  <input
+                    type="number"
+                    placeholder="Z (m)"
+                    value={waypointInput.z}
+                    onChange={(e) => setWaypointInput({ ...waypointInput, z: parseFloat(e.target.value) || 0 })}
+                    style={{ padding: '6px', background: '#0d1526', border: '1px solid #1e293b', color: '#fff', borderRadius: '6px', fontSize: '0.76rem', textAlign: 'center' }}
+                  />
+                </div>
+
+                <button
+                  onClick={handleAddWaypoint}
+                  style={{
+                    width: '100%',
+                    marginTop: '8px',
+                    padding: '8px',
+                    borderRadius: '6px',
+                    background: 'rgba(26, 229, 190, 0.15)',
+                    border: '1px solid #1ae5be',
+                    color: '#1ae5be',
+                    fontSize: '0.76rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  + Add Waypoint
+                </button>
+              </div>
+
+              {/* Waypoints List */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                {waypoints.map((wp, idx) => (
+                  <div
+                    key={idx}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      padding: '8px 12px',
+                      borderRadius: '8px',
+                      background: '#0d1526',
+                      border: '1px solid #1a253a',
+                      fontSize: '0.76rem',
+                    }}
+                  >
+                    <span style={{ color: '#1ae5be', fontWeight: 600 }}>{wp.label}</span>
+                    <span style={{ color: '#64748b', fontFamily: 'monospace' }}>
+                      ({wp.x}, {wp.y}, {wp.z})
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              {/* Action Buttons */}
+              <button
+                onClick={handleDispatchMission}
+                disabled={missionDispatched || waypoints.length === 0}
+                style={{
+                  width: '100%',
+                  padding: '12px',
+                  borderRadius: '8px',
+                  background: missionDispatched ? 'rgba(26, 229, 190, 0.3)' : '#1ae5be',
+                  border: 'none',
+                  color: '#070a12',
+                  fontWeight: 700,
+                  fontSize: '0.84rem',
+                  cursor: missionDispatched ? 'not-allowed' : 'pointer',
+                }}
+              >
+                {missionDispatched ? 'Mission In Progress...' : '🚀 Dispatch Autonomous Mission'}
+              </button>
+
+              <button
+                onClick={() => setWaypoints([])}
+                style={{
+                  width: '100%',
+                  padding: '8px',
+                  borderRadius: '6px',
+                  background: 'none',
+                  border: '1px solid #1e293b',
+                  color: '#64748b',
+                  fontSize: '0.74rem',
+                  cursor: 'pointer',
+                }}
+              >
+                Clear Waypoints
+              </button>
+            </div>
+          )}
+
+          {/* ================= TAB 4: BENCHMARKS (BLACK BOOK) ================= */}
+          {activeTab === 'benchmarks' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              <div style={{ fontSize: '0.74rem', color: '#94a3b8' }}>
+                University Black Book automated aerodynamic benchmarks and validation scorecard.
+              </div>
+
+              {/* Benchmark Cards List */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {allBenchmarks.slice(0, 3).map((bench) => {
+                  const isSel = selectedBenchmarkId === bench.id;
+                  return (
+                    <div
+                      key={bench.id}
+                      onClick={() => {
+                        setSelectedBenchmarkId(bench.id);
+                        setBenchmarkStatus('Ready');
+                        setBenchmarkProgress(0);
+                      }}
+                      style={{
+                        padding: '12px 14px',
+                        borderRadius: '10px',
+                        background: isSel ? 'rgba(26, 229, 190, 0.08)' : '#0d1526',
+                        border: isSel ? '1px solid #1ae5be' : '1px solid #1a253a',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span style={{ fontSize: '0.84rem', fontWeight: 600, color: '#f1f5f9' }}>
+                          {bench.name}
+                        </span>
+                        <span style={{ fontSize: '0.7rem', color: '#64748b', fontFamily: 'monospace' }}>
+                          {bench.duration}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '2px' }}>
+                        {bench.description}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Run Benchmark Button */}
+              <button
+                onClick={handleRunBenchmark}
+                disabled={isBenchmarkRunning}
+                style={{
+                  width: '100%',
+                  padding: '12px',
+                  borderRadius: '8px',
+                  background: isBenchmarkRunning ? 'rgba(26, 229, 190, 0.3)' : '#1ae5be',
+                  border: 'none',
+                  color: '#070a12',
+                  fontWeight: 700,
+                  fontSize: '0.86rem',
+                  cursor: isBenchmarkRunning ? 'not-allowed' : 'pointer',
+                }}
+              >
+                {isBenchmarkRunning ? `Executing (${benchmarkProgress}%)...` : 'Run Selected Test'}
+              </button>
+
+              {/* Status & Results Card */}
+              <div style={{
+                background: '#070a14',
+                border: '1px solid #1a253a',
+                borderRadius: '10px',
+                padding: '14px',
+              }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                  <span style={{ fontSize: '0.76rem', color: '#94a3b8' }}>Status</span>
+                  <span style={{
+                    fontSize: '0.72rem',
+                    fontWeight: 700,
+                    color: benchmarkStatus === 'Passed' ? '#10b981' : '#f59e0b',
+                  }}>
+                    {benchmarkStatus}
+                  </span>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginTop: '10px' }}>
+                  <div style={{ background: '#0d1526', padding: '8px', borderRadius: '6px' }}>
+                    <div style={{ fontSize: '0.68rem', color: '#64748b' }}>Stability Score</div>
+                    <div style={{ fontSize: '1rem', fontWeight: 700, color: '#10b981' }}>
+                      {benchmarkStatus === 'Passed' ? '98% PASS' : '—'}
+                    </div>
+                  </div>
+                  <div style={{ background: '#0d1526', padding: '8px', borderRadius: '6px' }}>
+                    <div style={{ fontSize: '0.68rem', color: '#64748b' }}>Power Efficiency</div>
+                    <div style={{ fontSize: '1rem', fontWeight: 700, color: '#10b981' }}>
+                      {benchmarkStatus === 'Passed' ? '95% PASS' : '—'}
+                    </div>
+                  </div>
+                  <div style={{ background: '#0d1526', padding: '8px', borderRadius: '6px' }}>
+                    <div style={{ fontSize: '0.68rem', color: '#64748b' }}>Response Time</div>
+                    <div style={{ fontSize: '1rem', fontWeight: 700, color: '#10b981' }}>
+                      {benchmarkStatus === 'Passed' ? '15ms PASS' : '—'}
+                    </div>
+                  </div>
+                  <div style={{ background: '#0d1526', padding: '8px', borderRadius: '6px' }}>
+                    <div style={{ fontSize: '0.68rem', color: '#64748b' }}>Thrust/Weight</div>
+                    <div style={{ fontSize: '1rem', fontWeight: 700, color: '#10b981' }}>
+                      {benchmarkStatus === 'Passed' ? '6.7:1 PASS' : '—'}
+                    </div>
+                  </div>
+                </div>
+
+                {benchmarkStatus === 'Passed' && (
+                  <div style={{
+                    marginTop: '10px',
+                    padding: '8px 10px',
+                    borderRadius: '6px',
+                    background: '#0d1526',
+                    fontSize: '0.72rem',
+                    color: '#94a3b8',
+                    lineHeight: 1.4,
+                  }}>
+                    Performance is within optimal parameters. Ready for deployment.
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>
