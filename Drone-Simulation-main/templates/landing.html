@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>⚡ AeroDrone — Web-Based Drone Design & Simulation Platform</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Orbitron:wght@500;700;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        :root {
+            --bg-primary: #070a12;
+            --bg-secondary: #0d1322;
+            --bg-card: rgba(16, 24, 40, 0.82);
+            --border-glow: rgba(0, 240, 255, 0.3);
+            --border-subtle: rgba(255, 255, 255, 0.08);
+            --accent-cyan: #00f0ff;
+            --accent-green: #00ff9d;
+            --accent-red: #ff3366;
+            --accent-orange: #ff9900;
+            --accent-purple: #9d4edd;
+            --text-main: #f0f6fc;
+            --text-muted: #8b9bb4;
+            --font-display: 'Orbitron', sans-serif;
+            --font-body: 'Inter', sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-primary);
+            background-image: 
+                radial-gradient(circle at 20% 15%, rgba(0, 240, 255, 0.09) 0%, transparent 45%),
+                radial-gradient(circle at 80% 80%, rgba(157, 78, 221, 0.08) 0%, transparent 45%),
+                linear-gradient(180deg, #070a12 0%, #0a1120 100%);
+            min-height: 100vh;
+            color: var(--text-main);
+            font-family: var(--font-body);
+            overflow-x: hidden;
+            line-height: 1.6;
+        }
+
+        /* Header */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 18px 48px;
+            background: rgba(10, 16, 29, 0.92);
+            backdrop-filter: blur(16px);
+            border-bottom: 1px solid var(--border-glow);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .brand-icon {
+            width: 44px;
+            height: 44px;
+            background: linear-gradient(135deg, var(--accent-cyan), #0077ff);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            color: #000;
+            box-shadow: 0 0 20px rgba(0, 240, 255, 0.5);
+        }
+
+        .brand-text h1 {
+            font-family: var(--font-display);
+            font-size: 1.35rem;
+            letter-spacing: 2px;
+            background: linear-gradient(90deg, #ffffff, var(--accent-cyan));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .brand-text p {
+            font-size: 0.72rem;
+            color: var(--text-muted);
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .btn-nav {
+            text-decoration: none;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            font-family: var(--font-display);
+            letter-spacing: 0.5px;
+            transition: all 0.25s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-nav.active {
+            background: rgba(0, 240, 255, 0.2);
+            border: 1px solid var(--accent-cyan);
+            color: var(--accent-cyan);
+            box-shadow: 0 0 15px rgba(0, 240, 255, 0.3);
+        }
+
+        .btn-nav.inactive {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--border-subtle);
+            color: var(--text-muted);
+        }
+
+        .btn-nav.inactive:hover {
+            background: rgba(0, 240, 255, 0.1);
+            color: #fff;
+            border-color: var(--border-glow);
+        }
+
+        /* Container */
+        .container {
+            max-width: 1320px;
+            margin: 0 auto;
+            padding: 0 32px;
+        }
+
+        /* Hero Section */
+        .hero-section {
+            padding: 80px 0 60px;
+            text-align: center;
+            position: relative;
+        }
+
+        .hero-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 18px;
+            border-radius: 30px;
+            background: rgba(0, 240, 255, 0.1);
+            border: 1px solid var(--border-glow);
+            color: var(--accent-cyan);
+            font-size: 0.78rem;
+            font-weight: 700;
+            font-family: var(--font-mono);
+            letter-spacing: 1.5px;
+            margin-bottom: 24px;
+            text-transform: uppercase;
+        }
+
+        .hero-title {
+            font-family: var(--font-display);
+            font-size: 3.2rem;
+            font-weight: 900;
+            letter-spacing: 2px;
+            line-height: 1.2;
+            margin-bottom: 20px;
+            background: linear-gradient(135deg, #ffffff 30%, var(--accent-cyan) 85%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        @media (max-width: 768px) {
+            .hero-title {
+                font-size: 2.2rem;
+            }
+        }
+
+        .hero-subtitle {
+            max-width: 820px;
+            margin: 0 auto 36px;
+            font-size: 1.15rem;
+            color: var(--text-muted);
+            line-height: 1.7;
+        }
+
+        .hero-cta {
+            display: flex;
+            justify-content: center;
+            gap: 18px;
+            flex-wrap: wrap;
+            margin-bottom: 50px;
+        }
+
+        .btn-cta {
+            padding: 16px 32px;
+            border-radius: 12px;
+            font-family: var(--font-display);
+            font-size: 0.95rem;
+            font-weight: 700;
+            letter-spacing: 1px;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 12px;
+            transition: all 0.3s ease;
+        }
+
+        .btn-cta-primary {
+            background: linear-gradient(135deg, var(--accent-green) 0%, #00b4d8 100%);
+            color: #03151e;
+            box-shadow: 0 0 25px rgba(0, 255, 157, 0.4);
+        }
+
+        .btn-cta-primary:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 0 35px rgba(0, 255, 157, 0.7);
+        }
+
+        .btn-cta-secondary {
+            background: rgba(16, 24, 40, 0.85);
+            border: 1px solid var(--accent-cyan);
+            color: var(--accent-cyan);
+            box-shadow: 0 0 20px rgba(0, 240, 255, 0.2);
+        }
+
+        .btn-cta-secondary:hover {
+            background: rgba(0, 240, 255, 0.15);
+            transform: translateY(-3px);
+            box-shadow: 0 0 30px rgba(0, 240, 255, 0.5);
+        }
+
+        .btn-cta-tertiary {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border-subtle);
+            color: var(--text-main);
+        }
+
+        .btn-cta-tertiary:hover {
+            background: rgba(255, 255, 255, 0.1);
+            transform: translateY(-3px);
+            border-color: rgba(255, 255, 255, 0.2);
+        }
+
+        /* Section Title */
+        .section-header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        .section-tag {
+            font-family: var(--font-mono);
+            font-size: 0.75rem;
+            color: var(--accent-cyan);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            display: block;
+            margin-bottom: 8px;
+        }
+
+        .section-title {
+            font-family: var(--font-display);
+            font-size: 1.85rem;
+            color: #fff;
+            letter-spacing: 1px;
+        }
+
+        /* Glass Cards */
+        .glass-card {
+            background: var(--bg-card);
+            backdrop-filter: blur(14px);
+            border: 1px solid var(--border-subtle);
+            border-radius: 16px;
+            padding: 28px;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .glass-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--border-glow), transparent);
+        }
+
+        .glass-card:hover {
+            border-color: var(--border-glow);
+            transform: translateY(-4px);
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+        }
+
+        /* Objectives Grid */
+        .objectives-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 22px;
+            margin-bottom: 80px;
+        }
+
+        @media (max-width: 1100px) {
+            .objectives-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        @media (max-width: 650px) {
+            .objectives-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .objective-card {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .objective-icon {
+            width: 56px;
+            height: 56px;
+            border-radius: 14px;
+            background: rgba(0, 240, 255, 0.1);
+            border: 1px solid var(--border-glow);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            color: var(--accent-cyan);
+        }
+
+        .objective-card:nth-child(2) .objective-icon {
+            background: rgba(0, 255, 157, 0.1);
+            border-color: rgba(0, 255, 157, 0.4);
+            color: var(--accent-green);
+        }
+
+        .objective-card:nth-child(3) .objective-icon {
+            background: rgba(157, 78, 221, 0.1);
+            border-color: rgba(157, 78, 221, 0.4);
+            color: var(--accent-purple);
+        }
+
+        .objective-card:nth-child(4) .objective-icon {
+            background: rgba(255, 153, 0, 0.1);
+            border-color: rgba(255, 153, 0, 0.4);
+            color: var(--accent-orange);
+        }
+
+        .objective-title {
+            font-family: var(--font-display);
+            font-size: 1.15rem;
+            color: #fff;
+            letter-spacing: 0.8px;
+        }
+
+        .objective-desc {
+            font-size: 0.88rem;
+            color: var(--text-muted);
+            line-height: 1.6;
+        }
+
+        .objective-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: auto;
+        }
+
+        .obj-tag {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 6px;
+            padding: 4px 8px;
+            font-size: 0.72rem;
+            font-family: var(--font-mono);
+            color: var(--accent-cyan);
+        }
+
+        /* Architecture Diagram */
+        .arch-section {
+            margin-bottom: 80px;
+        }
+
+        .arch-diagram {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            padding: 36px 24px;
+            background: rgba(8, 14, 26, 0.9);
+            border: 1px solid var(--border-glow);
+            border-radius: 16px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+            overflow-x: auto;
+        }
+
+        .arch-node {
+            flex: 1;
+            min-width: 200px;
+            background: rgba(16, 26, 46, 0.85);
+            border: 1px solid rgba(0, 240, 255, 0.3);
+            border-radius: 12px;
+            padding: 20px 16px;
+            text-align: center;
+            position: relative;
+            box-shadow: 0 4px 18px rgba(0, 0, 0, 0.3);
+            transition: all 0.3s ease;
+        }
+
+        .arch-node:hover {
+            transform: translateY(-4px);
+            border-color: var(--accent-cyan);
+            box-shadow: 0 0 25px rgba(0, 240, 255, 0.3);
+        }
+
+        .arch-node-icon {
+            font-size: 1.8rem;
+            color: var(--accent-cyan);
+            margin-bottom: 12px;
+        }
+
+        .arch-node-title {
+            font-family: var(--font-display);
+            font-size: 0.95rem;
+            color: #fff;
+            margin-bottom: 6px;
+            letter-spacing: 0.5px;
+        }
+
+        .arch-node-tech {
+            font-family: var(--font-mono);
+            font-size: 0.75rem;
+            color: var(--accent-green);
+            background: rgba(0, 255, 157, 0.1);
+            padding: 2px 8px;
+            border-radius: 4px;
+            display: inline-block;
+            margin-bottom: 8px;
+        }
+
+        .arch-node-desc {
+            font-size: 0.78rem;
+            color: var(--text-muted);
+            line-height: 1.4;
+        }
+
+        .arch-arrow {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            color: var(--accent-cyan);
+            font-size: 1.4rem;
+            padding: 0 6px;
+            flex-shrink: 0;
+        }
+
+        .arch-arrow span {
+            font-family: var(--font-mono);
+            font-size: 0.65rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+        }
+
+        /* Info & Metadata */
+        .project-info-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 24px;
+            margin-bottom: 70px;
+        }
+
+        @media (max-width: 900px) {
+            .project-info-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .spec-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .spec-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 14px;
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 8px;
+            border: 1px solid var(--border-subtle);
+            font-size: 0.88rem;
+        }
+
+        .spec-label {
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .spec-value {
+            font-family: var(--font-mono);
+            font-weight: 600;
+            color: var(--accent-cyan);
+        }
+
+        /* Footer */
+        footer {
+            border-top: 1px solid var(--border-subtle);
+            padding: 32px 48px;
+            background: rgba(6, 10, 18, 0.95);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.82rem;
+            color: var(--text-muted);
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+
+        footer a {
+            color: var(--accent-cyan);
+            text-decoration: none;
+        }
+
+        footer a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Header Navigation -->
+    <header>
+        <div class="brand">
+            <div class="brand-icon">
+                <i class="fa-solid fa-helicopter"></i>
+            </div>
+            <div class="brand-text">
+                <h1>AERODRONE PLATFORM</h1>
+                <p>Autonomous UAV Design, Flight Physics & Mission Control</p>
+            </div>
+        </div>
+
+        <nav class="nav-links">
+            <a href="/landing" class="btn-nav active">
+                <i class="fa-solid fa-house"></i> 🏠 Home
+            </a>
+            <a href="/" class="btn-nav inactive">
+                <i class="fa-solid fa-gamepad"></i> 🎮 Flight Simulator
+            </a>
+            <a href="/builder" class="btn-nav inactive">
+                <i class="fa-solid fa-wrench"></i> 🛠️ Builder
+            </a>
+            <a href="/classic" class="btn-nav inactive">
+                <i class="fa-solid fa-table-columns"></i> 📋 Classic
+            </a>
+        </nav>
+    </header>
+
+    <div class="container">
+
+        <!-- Hero Section -->
+        <section class="hero-section">
+            <div class="hero-badge">
+                <i class="fa-solid fa-satellite-dish"></i> Next-Gen UAV Engineering Platform
+            </div>
+
+            <h1 class="hero-title">Web-Based Drone Design &<br>Simulation Platform</h1>
+
+            <p class="hero-subtitle">
+                An end-to-end multi-agent aeronautical workstation integrating real-time 3D flight physics, 
+                closed-loop PID altitude hold, modular hardware sizing, dynamic aerodynamic benchmarks, 
+                and autonomous 3D waypoint mission execution.
+            </p>
+
+            <div class="hero-cta">
+                <a href="/" class="btn-cta btn-cta-primary">
+                    <i class="fa-solid fa-plane-departure"></i> Launch Flight Simulator
+                </a>
+                <a href="/builder" class="btn-cta btn-cta-secondary">
+                    <i class="fa-solid fa-wrench"></i> Open Drone Builder
+                </a>
+                <a href="/classic" class="btn-cta btn-cta-tertiary">
+                    <i class="fa-solid fa-table-columns"></i> View Classic Console
+                </a>
+            </div>
+        </section>
+
+        <!-- Project Objectives Grid -->
+        <section style="margin-bottom: 70px;">
+            <div class="section-header">
+                <span class="section-tag">Core Capabilities</span>
+                <h2 class="section-title">Project Objectives & Modules</h2>
+            </div>
+
+            <div class="objectives-grid">
+                
+                <!-- Card 1: 3D Simulation -->
+                <div class="glass-card objective-card">
+                    <div class="objective-icon">
+                        <i class="fa-solid fa-cube"></i>
+                    </div>
+                    <h3 class="objective-title">3D Flight Simulation</h3>
+                    <p class="objective-desc">
+                        Interactive Three.js WebGL cockpit and chase camera with procedural drone assemblies, animated multi-rotor propulsion, collision boundaries, and responsive HUD dials.
+                    </p>
+                    <div class="objective-tags">
+                        <span class="obj-tag">Three.js</span>
+                        <span class="obj-tag">WebGL</span>
+                        <span class="obj-tag">Chase & Orbit</span>
+                        <span class="obj-tag">Live HUD</span>
+                    </div>
+                </div>
+
+                <!-- Card 2: Physics Engine -->
+                <div class="glass-card objective-card">
+                    <div class="objective-icon">
+                        <i class="fa-solid fa-atom"></i>
+                    </div>
+                    <h3 class="objective-title">Physics Engine</h3>
+                    <p class="objective-desc">
+                        High-fidelity 6-DOF dynamic modeling including thrust vectors, aerodynamic drag, rotor gyroscopic reaction, and closed-loop PID altitude & hover controllers.
+                    </p>
+                    <div class="objective-tags">
+                        <span class="obj-tag">PID Controller</span>
+                        <span class="obj-tag">MuJoCo</span>
+                        <span class="obj-tag">Pygame/OpenGL</span>
+                        <span class="obj-tag">Aerodynamics</span>
+                    </div>
+                </div>
+
+                <!-- Card 3: Drone Builder -->
+                <div class="glass-card objective-card">
+                    <div class="objective-icon">
+                        <i class="fa-solid fa-screwdriver-wrench"></i>
+                    </div>
+                    <h3 class="objective-title">Drone Builder & CAD</h3>
+                    <p class="objective-desc">
+                        Parametric hardware configurator evaluating motor KV, propeller pitch, carbon fiber frames, LiPo discharge rates, payload weight, and dynamic Chart.js thrust curves.
+                    </p>
+                    <div class="objective-tags">
+                        <span class="obj-tag">TWR Analysis</span>
+                        <span class="obj-tag">Battery Estimation</span>
+                        <span class="obj-tag">Chart.js</span>
+                        <span class="obj-tag">Config Save/Load</span>
+                    </div>
+                </div>
+
+                <!-- Card 4: Mission Planning -->
+                <div class="glass-card objective-card">
+                    <div class="objective-icon">
+                        <i class="fa-solid fa-route"></i>
+                    </div>
+                    <h3 class="objective-title">Mission Planning</h3>
+                    <p class="objective-desc">
+                        Autonomous 3D waypoint trajectory dispatch, automated scenario stress tests (Altitude Climb, Wind Gust, Max Payload), and downloadable CSV flight logs.
+                    </p>
+                    <div class="objective-tags">
+                        <span class="obj-tag">Waypoints (X,Y,Z)</span>
+                        <span class="obj-tag">Scenarios</span>
+                        <span class="obj-tag">CSV Telemetry</span>
+                        <span class="obj-tag">Socket.IO</span>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- Platform Architecture Section -->
+        <section class="arch-section">
+            <div class="section-header">
+                <span class="section-tag">System Design</span>
+                <h2 class="section-title">Platform Architecture</h2>
+            </div>
+
+            <div class="arch-diagram">
+                
+                <!-- Box 1: Frontend -->
+                <div class="arch-node">
+                    <div class="arch-node-icon"><i class="fa-solid fa-desktop"></i></div>
+                    <h4 class="arch-node-title">Frontend Client</h4>
+                    <span class="arch-node-tech">Three.js & Socket.IO</span>
+                    <p class="arch-node-desc">Cockpit HUD, 3D Canvas, telemetry dials, mission planner, and builder UI.</p>
+                </div>
+
+                <div class="arch-arrow">
+                    <i class="fa-solid fa-arrow-right-arrow-left"></i>
+                    <span>WebSockets</span>
+                </div>
+
+                <!-- Box 2: Backend -->
+                <div class="arch-node">
+                    <div class="arch-node-icon"><i class="fa-solid fa-server"></i></div>
+                    <h4 class="arch-node-title">Flask Backend</h4>
+                    <span class="arch-node-tech">Flask & Flask-SocketIO</span>
+                    <p class="arch-node-desc">Subprocess orchestration, telemetry pipe parsing, config persistence, and REST APIs.</p>
+                </div>
+
+                <div class="arch-arrow">
+                    <i class="fa-solid fa-arrows-split-up-and-left"></i>
+                    <span>IPC Pipes</span>
+                </div>
+
+                <!-- Box 3: Physics Engine -->
+                <div class="arch-node">
+                    <div class="arch-node-icon"><i class="fa-solid fa-gears"></i></div>
+                    <h4 class="arch-node-title">Physics Engine</h4>
+                    <span class="arch-node-tech">Pygame / OpenGL</span>
+                    <p class="arch-node-desc">Rigid-body equations of motion, PID loop, propeller disc graphics, and CSV logger.</p>
+                </div>
+
+                <div class="arch-arrow">
+                    <i class="fa-solid fa-link"></i>
+                    <span>Bridge</span>
+                </div>
+
+                <!-- Box 4: MuJoCo Simulation -->
+                <div class="arch-node">
+                    <div class="arch-node-icon"><i class="fa-solid fa-microchip"></i></div>
+                    <h4 class="arch-node-title">MuJoCo Sim</h4>
+                    <span class="arch-node-tech">MuJoCo Engine</span>
+                    <p class="arch-node-desc">Advanced multi-joint dynamics, contact physics, and high-frequency actuation modeling.</p>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- Project & Team Info Section -->
+        <section style="margin-bottom: 70px;">
+            <div class="project-info-grid">
+                
+                <!-- Left: Academic Overview -->
+                <div class="glass-card">
+                    <h3 style="font-family: var(--font-display); font-size: 1.25rem; margin-bottom: 14px; color:#fff;">
+                        <i class="fa-solid fa-graduation-cap" style="color: var(--accent-cyan); margin-right: 8px;"></i>
+                        Project Abstract & Scope
+                    </h3>
+                    <p style="color: var(--text-muted); font-size: 0.92rem; line-height: 1.7; margin-bottom: 16px;">
+                        This platform addresses the engineering gap between conceptual multirotor UAV design and aerodynamic validation. 
+                        By combining parametric component selection with physics-based simulation, users can rapidly iterate through airframe 
+                        configurations, analyze power consumption, verify flight stability with PID tuning, and execute complex autonomous 
+                        missions in a risk-free virtual environment.
+                    </p>
+                    <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+                        <a href="/api/download-log" target="_blank" class="btn-nav active" style="font-size: 0.8rem;">
+                            <i class="fa-solid fa-download"></i> Sample Flight Log (CSV)
+                        </a>
+                        <a href="/builder" class="btn-nav inactive" style="font-size: 0.8rem;">
+                            <i class="fa-solid fa-chart-line"></i> View Analytical Charts
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Right: Metadata & Academic Info -->
+                <div class="glass-card">
+                    <h3 style="font-family: var(--font-display); font-size: 1.1rem; margin-bottom: 16px; color:#fff;">
+                        <i class="fa-solid fa-circle-info" style="color: var(--accent-green); margin-right: 8px;"></i>
+                        Project Details
+                    </h3>
+                    <div class="spec-list">
+                        <div class="spec-item">
+                            <span class="spec-label"><i class="fa-solid fa-tag"></i> Type</span>
+                            <span class="spec-value">Final Year Project</span>
+                        </div>
+                        <div class="spec-item">
+                            <span class="spec-label"><i class="fa-solid fa-laptop-code"></i> Department</span>
+                            <span class="spec-value">CSE / Aeronautics</span>
+                        </div>
+                        <div class="spec-item">
+                            <span class="spec-label"><i class="fa-solid fa-calendar-days"></i> Academic Year</span>
+                            <span class="spec-value">2026</span>
+                        </div>
+                        <div class="spec-item">
+                            <span class="spec-label"><i class="fa-solid fa-code-branch"></i> Release</span>
+                            <span class="spec-value">v2.4 Pro Production</span>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+    </div>
+
+    <!-- Footer -->
+    <footer>
+        <div>
+            <strong style="color:#fff;">AeroDrone Pro Platform</strong> — Final Year Project | Computer Science & Engineering | 2026
+        </div>
+        <div style="display: flex; gap: 20px;">
+            <a href="/landing">Home</a>
+            <a href="/">Flight Simulator</a>
+            <a href="/builder">Drone Builder</a>
+            <a href="/classic">Classic View</a>
+            <a href="/api/download-log">Telemetry Log</a>
+        </div>
+    </footer>
+
+</body>
+</html>

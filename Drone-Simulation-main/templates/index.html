@@ -575,14 +575,17 @@
 
         <div class="header-stats" style="display: flex; align-items: center; gap: 15px;">
             <div style="display: flex; gap: 8px;">
+                <a href="/landing" class="btn-hud" style="text-decoration: none; padding: 6px 14px; border-radius: 6px; font-size: 13px; font-weight: 600; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.15); color: #94a3b8;">
+                    <i class="fa-solid fa-house me-1"></i> 🏠 Home
+                </a>
                 <a href="/" class="btn-hud" style="text-decoration: none; padding: 6px 14px; border-radius: 6px; font-size: 13px; font-weight: 600; background: rgba(0, 240, 255, 0.25); border: 1px solid #00f0ff; color: #00f0ff;">
-                    <i class="fa-solid fa-gamepad me-1"></i> 🎮 Flight Simulator (Fly Live)
+                    <i class="fa-solid fa-gamepad me-1"></i> 🎮 Flight Simulator
                 </a>
                 <a href="/builder" class="btn-hud" style="text-decoration: none; padding: 6px 14px; border-radius: 6px; font-size: 13px; font-weight: 600; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.15); color: #94a3b8;">
-                    <i class="fa-solid fa-wrench me-1"></i> 🛠️ Drone Builder
+                    <i class="fa-solid fa-wrench me-1"></i> 🛠️ Builder
                 </a>
                 <a href="/classic" class="btn-hud" style="text-decoration: none; padding: 6px 14px; border-radius: 6px; font-size: 13px; font-weight: 600; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.15); color: #94a3b8;">
-                    <i class="fa-solid fa-table-columns me-1"></i> 📋 Classic View
+                    <i class="fa-solid fa-table-columns me-1"></i> 📋 Classic
                 </a>
             </div>
             <div id="statusBadge" class="status-badge">
@@ -795,6 +798,81 @@
                 <div id="output" class="terminal-box">
                     <div class="terminal-line info"><span class="timestamp">[SYSTEM]</span> Flight Engine ready. Ready for takeoff!</div>
                 </div>
+            </div>
+
+            <!-- Scenario Mode Panel -->
+            <div class="glass-card">
+                <div class="card-header">
+                    <div class="card-title">
+                        <i class="fa-solid fa-vial-circle-check" style="color: var(--accent-cyan);"></i>
+                        <span>SCENARIOS</span>
+                    </div>
+                </div>
+                <div id="scenarioCountdown" style="display:none; font-family: var(--font-mono); font-size: 0.85rem; color: var(--accent-cyan); margin-bottom: 10px; text-align: center;"></div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                    <button class="pad-btn" onclick="startScenario('altitude_climb')" style="padding:14px 6px; border: 1px solid var(--border-glow); flex-direction:column; gap:5px;">
+                        <span style="font-size:1.3rem;">🏔️</span>
+                        <span style="font-size: 0.72rem;">High Altitude Climb</span>
+                    </button>
+                    <button class="pad-btn" onclick="startScenario('wind_gust')" style="padding:14px 6px; border: 1px solid var(--border-glow); flex-direction:column; gap:5px;">
+                        <span style="font-size:1.3rem;">💨</span>
+                        <span style="font-size: 0.72rem;">Wind Gust Stress Test</span>
+                    </button>
+                    <button class="pad-btn" onclick="startScenario('max_payload')" style="padding:14px 6px; border: 1px solid var(--border-glow); flex-direction:column; gap:5px;">
+                        <span style="font-size:1.3rem;">📦</span>
+                        <span style="font-size: 0.72rem;">Max Payload Test</span>
+                    </button>
+                    <button class="pad-btn" onclick="startScenario('auto_land')" style="padding:14px 6px; border: 1px solid var(--border-glow); flex-direction:column; gap:5px;">
+                        <span style="font-size:1.3rem;">🛬</span>
+                        <span style="font-size: 0.72rem;">Auto Landing</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Mission Planner / Waypoint Panel -->
+            <div class="glass-card">
+                <div class="card-header">
+                    <div class="card-title">
+                        <i class="fa-solid fa-map-location-dot" style="color: var(--accent-cyan);"></i>
+                        <span>MISSION PLANNER</span>
+                    </div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-bottom: 8px;">
+                    <div>
+                        <label style="font-size:0.7rem; color:var(--text-muted); display:block; margin-bottom:3px;">X</label>
+                        <input id="wpX" type="number" value="0" step="0.5" style="width:100%; background:#0a1120; border:1px solid var(--border-glow); color:#fff; border-radius:6px; padding:6px 8px; font-family:var(--font-mono); font-size:0.85rem;">
+                    </div>
+                    <div>
+                        <label style="font-size:0.7rem; color:var(--text-muted); display:block; margin-bottom:3px;">Y (Alt)</label>
+                        <input id="wpY" type="number" value="5" step="0.5" style="width:100%; background:#0a1120; border:1px solid var(--border-glow); color:#fff; border-radius:6px; padding:6px 8px; font-family:var(--font-mono); font-size:0.85rem;">
+                    </div>
+                    <div>
+                        <label style="font-size:0.7rem; color:var(--text-muted); display:block; margin-bottom:3px;">Z</label>
+                        <input id="wpZ" type="number" value="0" step="0.5" style="width:100%; background:#0a1120; border:1px solid var(--border-glow); color:#fff; border-radius:6px; padding:6px 8px; font-family:var(--font-mono); font-size:0.85rem;">
+                    </div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-bottom: 10px;">
+                    <button class="pad-btn" onclick="addWaypoint()" style="padding:9px 4px; border:1px solid var(--accent-cyan); font-size:0.72rem; color:var(--accent-cyan);">
+                        <i class="fa-solid fa-plus"></i> Add WP
+                    </button>
+                    <button class="pad-btn" onclick="sendWaypoints()" style="padding:9px 4px; border:1px solid var(--accent-green); font-size:0.72rem; color:var(--accent-green);">
+                        <i class="fa-solid fa-paper-plane"></i> Send
+                    </button>
+                    <button class="pad-btn" onclick="clearWaypoints()" style="padding:9px 4px; border:1px solid var(--accent-red); font-size:0.72rem; color:var(--accent-red);">
+                        <i class="fa-solid fa-trash"></i> Clear
+                    </button>
+                </div>
+                <div style="font-size:0.72rem; color:var(--text-muted); margin-bottom:5px;">Waypoint Queue:</div>
+                <ol id="waypointList" style="margin:0; padding-left:18px; font-family:var(--font-mono); font-size:0.78rem; color:var(--accent-cyan); max-height:90px; overflow-y:auto; list-style-type:decimal;">
+                    <li style="color:var(--text-muted); list-style:none; padding-left:0;" id="wpEmpty">No waypoints added.</li>
+                </ol>
+            </div>
+
+            <!-- Flight Log Download -->
+            <div class="glass-card" style="padding: 16px;">
+                <button onclick="window.open('/api/download-log', '_blank')" class="btn-main" style="background: linear-gradient(135deg, #0d3b66, #0077b6); color:#fff; width:100%; gap:10px;">
+                    <i class="fa-solid fa-download"></i> ⬇️ Download Flight Log (CSV)
+                </button>
             </div>
 
         </div>
@@ -1301,7 +1379,10 @@
             outputDiv.scrollTop = outputDiv.scrollHeight;
         }
 
-        // Socket.IO Backend Connection
+        // Build propGroups array from rotorMeshes for telemetry-driven spin
+        const propGroups = rotorMeshes.map(r => r.group);
+
+        // ================= Socket.IO Backend Connection =================
         const socket = io();
         socket.on("connect", () => {
             appendOutput("Connected to telemetry backend server.", "info");
@@ -1309,6 +1390,105 @@
         socket.on("simulation_output", (data) => {
             appendOutput(data.data);
         });
+
+        // Live telemetry from backend simulation
+        socket.on("telemetry", (data) => {
+            // Update HUD values from live backend data
+            if (data.altitude !== undefined) {
+                document.getElementById("hudAlt").textContent = `${parseFloat(data.altitude).toFixed(1)} m`;
+                document.getElementById("dialAlt").innerHTML = `${parseFloat(data.altitude).toFixed(1)} <span>m</span>`;
+                document.getElementById("altBar").style.width = `${Math.min(100, (data.altitude / 30) * 100)}%`;
+            }
+            if (data.speed !== undefined) {
+                document.getElementById("hudSpeed").textContent = `${(parseFloat(data.speed) * 3.6).toFixed(1)} km/h`;
+                document.getElementById("dialSpeed").innerHTML = `${parseFloat(data.speed).toFixed(1)} <span>m/s</span>`;
+                document.getElementById("spdBar").style.width = `${Math.min(100, (data.speed / 15) * 100)}%`;
+            }
+            if (data.throttle !== undefined) {
+                const thrPct = Math.round(parseFloat(data.throttle) * 100);
+                document.getElementById("hudThr").textContent = `${thrPct}%`;
+                document.getElementById("dialThr").innerHTML = `${thrPct} <span>%</span>`;
+                document.getElementById("thrBar").style.width = `${thrPct}%`;
+                // RPM estimate from throttle
+                const rpmEst = Math.round(parseFloat(data.throttle) * 6500);
+                document.getElementById("dialRpm").innerHTML = `${rpmEst} <span>RPM</span>`;
+                document.getElementById("rpmBar").style.width = `${(rpmEst / 6500) * 100}%`;
+                document.getElementById("hudRpm").textContent = `${rpmEst} RPM`;
+            }
+            if (data.pitch !== undefined) document.getElementById("hudPitch").textContent = `${parseFloat(data.pitch).toFixed(1)}°`;
+            if (data.roll  !== undefined) document.getElementById("hudRoll").textContent  = `${parseFloat(data.roll).toFixed(1)}°`;
+            if (data.yaw   !== undefined) document.getElementById("hudYaw").textContent   = `${parseFloat(data.yaw).toFixed(0)}°`;
+            // Propeller angles from backend
+            if (data.prop_angles && data.prop_angles.length === 4) {
+                for (let i = 0; i < 4; i++) {
+                    propGroups[i].rotation.y = data.prop_angles[i];
+                }
+            }
+        });
+
+        // ================= Scenario Mode =================
+        function startScenario(name) {
+            socket.emit("start_scenario", { name });
+            appendOutput(`Scenario started: ${name}`, "info");
+            if (name === "altitude_climb") {
+                physics.targetThrottle = 1.0;
+                physics.hoverMode = false;
+                let countdown = 5;
+                const cdEl = document.getElementById("scenarioCountdown");
+                cdEl.style.display = "block";
+                cdEl.textContent = `🏔️ ALTITUDE CLIMB — T-${countdown}s`;
+                const timer = setInterval(() => {
+                    countdown--;
+                    if (countdown <= 0) {
+                        clearInterval(timer);
+                        cdEl.style.display = "none";
+                    } else {
+                        cdEl.textContent = `🏔️ ALTITUDE CLIMB — T-${countdown}s`;
+                    }
+                }, 1000);
+            } else if (name === "auto_land") {
+                autoLand();
+            }
+        }
+
+        // ================= Waypoint Planner =================
+        let waypointQueue = [];
+
+        function addWaypoint() {
+            const x = parseFloat(document.getElementById("wpX").value) || 0;
+            const y = parseFloat(document.getElementById("wpY").value) || 5;
+            const z = parseFloat(document.getElementById("wpZ").value) || 0;
+            waypointQueue.push([x, y, z]);
+            renderWaypointList();
+            appendOutput(`Waypoint added: (${x}, ${y}, ${z})`, "info");
+        }
+
+        function sendWaypoints() {
+            if (waypointQueue.length === 0) {
+                appendOutput("No waypoints to send.", "info");
+                return;
+            }
+            socket.emit("set_waypoints", { waypoints: waypointQueue });
+            appendOutput(`Mission sent — ${waypointQueue.length} waypoint(s) dispatched.`, "info");
+        }
+
+        function clearWaypoints() {
+            waypointQueue = [];
+            renderWaypointList();
+            appendOutput("Waypoint queue cleared.", "info");
+        }
+
+        function renderWaypointList() {
+            const list = document.getElementById("waypointList");
+            const empty = document.getElementById("wpEmpty");
+            if (waypointQueue.length === 0) {
+                list.innerHTML = '<li style="color:var(--text-muted); list-style:none; padding-left:0;" id="wpEmpty">No waypoints added.</li>';
+            } else {
+                list.innerHTML = waypointQueue.map(([x, y, z]) =>
+                    `<li>(${x}, ${y}, ${z})</li>`
+                ).join("");
+            }
+        }
     </script>
 </body>
 </html>

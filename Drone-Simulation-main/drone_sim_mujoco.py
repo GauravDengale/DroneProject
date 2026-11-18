@@ -4,6 +4,8 @@
 
 import os
 import sys
+import csv
+import json
 import math
 import time
 import numpy as np
@@ -129,7 +131,6 @@ class SimpleOBJ:
                         break
                 if not valid:
                     continue
-                # optional normal approximations could be added, but OpenGL fixed pipeline shading is ok
                 v0 = np.array(self.vertices[tri[0]], dtype=np.float32)
                 v1 = np.array(self.vertices[tri[1]], dtype=np.float32)
                 v2 = np.array(self.vertices[tri[2]], dtype=np.float32)
@@ -151,6 +152,23 @@ class SimpleOBJ:
         if self.display_list:
             glCallList(self.display_list)
 
+# -------------------- PID Controller --------------------
+class PIDController:
+    def __init__(self, kp, ki, kd, limit=None):
+        self.kp, self.ki, self.kd = kp, ki, kd
+        self.integral = 0.0
+        self.prev_error = 0.0
+        self.limit = limit
+
+    def update(self, error, dt):
+        self.integral += error * dt
+        derivative = (error - self.prev_error) / max(dt, 1e-6)
+        self.prev_error = error
+        output = self.kp * error + self.ki * self.integral + self.kd * derivative
+        if self.limit:
+            output = max(-self.limit, min(self.limit, output))
+        return output
+
 # -------------------- Drone dynamics (improved controls & stable motion) --------------------
 class Drone:
     def __init__(self):
@@ -166,6 +184,16 @@ class Drone:
         self.input_yaw = 0.0
         # misc
         self.sim_time = 0.0
+        # --- New attributes ---
+        self.target_altitude = None   # None = no altitude hold
+        self.auto_hover = False
+        self.prop_angles = [0.0, 0.0, 0.0, 0.0]   # 4 propeller rotation angles
+        self.alt_pid = PIDController(kp=2.0, ki=0.3, kd=1.5, limit=0.9)
+        self.waypoints = []            # list of [x, y, z]
+        self.waypoint_index = 0
+        self.flight_log = []
+        self.mission_active = False
+        self._last_log_time = 0.0
 
     def update(self, dt):
         # Limit throttle
@@ -229,6 +257,68 @@ class Drone:
                 self.vel[1] = 0.0
 
         self.sim_time += dt
+
+        # ---- Spin propellers ----
+        for i in range(4):
+            self.prop_angles[i] += self.throttle * 25.0 * dt * (1 if i % 2 == 0 else -1)
+            self.prop_angles[i] %= 360.0
+
+        # ---- Altitude hold (auto hover) ----
+        if self.auto_hover and self.target_altitude is not None:
+            error = self.target_altitude - self.pos[1]
+            correction = self.alt_pid.update(error, dt)
+            self.throttle = np.clip(self.throttle + correction, 0.0, 1.0)
+
+        # ---- Waypoint navigation ----
+        if self.mission_active and self.waypoints and self.waypoint_index < len(self.waypoints):
+            wp = np.array(self.waypoints[self.waypoint_index], dtype=np.float64)
+            diff = wp - self.pos
+            dist = np.linalg.norm(diff)
+            if dist < 1.0:
+                self.waypoint_index += 1
+            else:
+                # steer: adjust pitch/roll toward waypoint (horizontal), throttle for altitude
+                horiz = np.array([diff[0], 0.0, diff[2]])
+                horiz_dist = np.linalg.norm(horiz)
+                if horiz_dist > 0.1:
+                    direction = horiz / horiz_dist
+                    self.input_pitch = float(np.clip(direction[0], -1.0, 1.0)) * 0.6
+                    self.input_roll = float(np.clip(direction[2], -1.0, 1.0)) * 0.6
+                # altitude to waypoint
+                alt_error = wp[1] - self.pos[1]
+                alt_correction = self.alt_pid.update(alt_error, dt)
+                self.throttle = np.clip(self.throttle + alt_correction, 0.0, 1.0)
+
+        # ---- Flight log (every 0.5 s) ----
+        speed = float(np.linalg.norm(self.vel))
+        if self.sim_time - self._last_log_time >= 0.5:
+            self._last_log_time = self.sim_time
+            self.flight_log.append({
+                "time": round(self.sim_time, 2),
+                "altitude": round(float(self.pos[1]), 3),
+                "speed": round(speed, 3),
+                "throttle": round(float(self.throttle), 3),
+                "roll": round(float(self.rot[0]), 3),
+                "pitch": round(float(self.rot[2]), 3),
+                "yaw": round(float(self.rot[1]), 3),
+                "pos_x": round(float(self.pos[0]), 3),
+                "pos_z": round(float(self.pos[2]), 3),
+            })
+
+        # ---- Telemetry emit every frame ----
+        telemetry = {
+            "altitude": round(float(self.pos[1]), 3),
+            "speed": round(speed, 3),
+            "throttle": round(float(self.throttle), 3),
+            "roll": round(float(self.rot[0]), 3),
+            "pitch": round(float(self.rot[2]), 3),
+            "yaw": round(float(self.rot[1]), 3),
+            "pos_x": round(float(self.pos[0]), 3),
+            "pos_z": round(float(self.pos[2]), 3),
+            "sim_time": round(self.sim_time, 2),
+            "prop_angles": [round(a, 2) for a in self.prop_angles],
+        }
+        print(f"TELEMETRY:{json.dumps(telemetry)}", flush=True)
 
 # -------------------- Camera Orbit (Option B) --------------------
 class OrbitCamera:
@@ -316,6 +406,8 @@ class HUD:
             f"Velocity: ({drone.vel[0]:.2f}, {drone.vel[1]:.2f}, {drone.vel[2]:.2f})",
             f"Wind: ({wind[0]:.1f}, {wind[1]:.1f}, {wind[2]:.1f}) m/s",
             f"Camera dist: {camera.dist:.1f}, pitch: {camera.pitch:.1f}, yaw: {camera.yaw:.1f}",
+            f"Mission: {'ON (wp {}/{})'.format(drone.waypoint_index, len(drone.waypoints)) if drone.mission_active else 'OFF'}",
+            f"AutoHover: {'ON @ {:.1f}m'.format(drone.target_altitude) if drone.auto_hover else 'OFF'}",
         ]
         controls = [
             "CONTROLS:",
@@ -323,12 +415,13 @@ class HUD:
             "W/S : Pitch forward/back | A/D : Roll left/right | Q/E : Yaw left/right",
             "Mouse drag (left) or Arrow keys : Orbit camera",
             "+/- : Zoom | R : Reset | F : Toggle follow",
-            "J/L / I/K / U/O : change wind X/Z/Y"
+            "J/L / I/K / U/O : change wind X/Z/Y",
+            "H : Toggle altitude hold | M : Toggle mission",
         ]
 
         # create surface
-        surf_w = 420
-        surf_h = max(220, 24 * (len(texts) + len(controls)))
+        surf_w = 440
+        surf_h = max(240, 24 * (len(texts) + len(controls)))
         surf = pygame.Surface((surf_w, surf_h), pygame.SRCALPHA)
         surf.fill((10, 10, 10, HUD_BG_ALPHA))
 
@@ -345,6 +438,34 @@ class HUD:
             y += 20
 
         return surf
+
+# -------------------- Propeller drawing helper --------------------
+def draw_propeller_disc(angle_deg, cx, cy, cz, radius=0.18, segments=18, cw=True):
+    """Draw a spinning disc (GL_POLYGON) for one propeller."""
+    glPushMatrix()
+    glTranslatef(cx, cy, cz)
+    glRotatef(angle_deg, 0, 1, 0)
+    if cw:
+        glColor4f(0.0, 0.9, 0.9, 0.7)   # cyan for CW
+    else:
+        glColor4f(1.0, 0.55, 0.0, 0.7)  # orange for CCW
+    glDisable(GL_LIGHTING)
+    glBegin(GL_POLYGON)
+    for s in range(segments):
+        a = 2.0 * math.pi * s / segments
+        glVertex3f(math.cos(a) * radius, 0.0, math.sin(a) * radius)
+    glEnd()
+    # draw a simple cross to show rotation
+    glLineWidth(2.0)
+    glBegin(GL_LINES)
+    glVertex3f(-radius, 0.0, 0.0)
+    glVertex3f(radius, 0.0, 0.0)
+    glVertex3f(0.0, 0.0, -radius)
+    glVertex3f(0.0, 0.0, radius)
+    glEnd()
+    glLineWidth(1.0)
+    glEnable(GL_LIGHTING)
+    glPopMatrix()
 
 # -------------------- Utility functions --------------------
 def init_opengl(width, height):
@@ -387,6 +508,17 @@ def main():
         print("[INFO] OBJ not found, will use dummy if necessary.")
 
     drone = Drone()
+
+    # Load waypoints from file if present
+    waypoints_path = os.path.join(BASE_DIR, "waypoints.json")
+    if os.path.exists(waypoints_path):
+        try:
+            with open(waypoints_path, "r") as wf:
+                drone.waypoints = json.load(wf)
+            print(f"[INFO] Loaded {len(drone.waypoints)} waypoints from waypoints.json")
+        except Exception as e:
+            print(f"[WARN] Could not load waypoints.json: {e}")
+
     camera = OrbitCamera(target=drone)
     hud = HUD(DISPLAY[0], DISPLAY[1])
 
@@ -400,7 +532,6 @@ def main():
     pygame.event.set_grab(False)
     pygame.mouse.set_visible(True)
 
-    # precompute a simple grid geometry? we draw immediate (cheap)
     while running:
         dt = TIME_STEP
         for event in pygame.event.get():
@@ -416,6 +547,13 @@ def main():
                 elif event.key == K_r:
                     # reset
                     drone = Drone()
+                    # Reload waypoints on reset too
+                    if os.path.exists(waypoints_path):
+                        try:
+                            with open(waypoints_path, "r") as wf:
+                                drone.waypoints = json.load(wf)
+                        except Exception:
+                            pass
                     camera.target = drone
                     drone_active = False
                     steady_wind = np.array([0.0, 0.0, 0.0], dtype=np.float64)
@@ -424,6 +562,19 @@ def main():
                     camera.target = drone
                 elif event.key == K_g:
                     gust_enabled = not gust_enabled
+                elif event.key == K_h:
+                    # toggle altitude hold
+                    if drone.auto_hover:
+                        drone.auto_hover = False
+                        drone.target_altitude = None
+                    else:
+                        drone.auto_hover = True
+                        drone.target_altitude = drone.pos[1]
+                elif event.key == K_m:
+                    # toggle mission mode
+                    drone.mission_active = not drone.mission_active
+                    drone.waypoint_index = 0
+                    print(f"[INFO] Mission {'started' if drone.mission_active else 'stopped'}")
                 # wind adjustments
                 elif event.key == K_j:
                     steady_wind[0] -= 0.5
@@ -492,7 +643,6 @@ def main():
             wind += np.random.normal(scale=1.5, size=3)
 
         # small wind influence on drone velocity (for effect)
-        # we incorporate wind by adding small velocity bias; keep stable
         drone.vel += 0.01 * wind * dt
 
         # Update drone physics
@@ -512,7 +662,6 @@ def main():
         camera.apply_view()
 
         # draw ground and grid
-        # ground quad
         glPushMatrix()
         draw_ground = True
         if draw_ground:
@@ -584,6 +733,23 @@ def main():
                 glEnd()
             glPopMatrix()
 
+        # ---- Draw 4 spinning propeller discs ----
+        # Positions relative to drone body: (±0.5 on X, 0.05 above body, ±0.5 on Z)
+        prop_offsets = [
+            ( 0.5, 0.05,  0.5),   # prop 0 — CW  (even index)
+            (-0.5, 0.05,  0.5),   # prop 1 — CCW (odd index)
+            (-0.5, 0.05, -0.5),   # prop 2 — CW
+            ( 0.5, 0.05, -0.5),   # prop 3 — CCW
+        ]
+        glPushMatrix()
+        glTranslatef(drone.pos[0], drone.pos[1], drone.pos[2])
+        glRotatef(drone.rot[1], 0, 1, 0)
+        glRotatef(drone.rot[0], 1, 0, 0)
+        glRotatef(drone.rot[2], 0, 0, 1)
+        for i, (ox, oy, oz) in enumerate(prop_offsets):
+            draw_propeller_disc(drone.prop_angles[i], ox, oy, oz, cw=(i % 2 == 0))
+        glPopMatrix()
+
         # HUD: render via pygame surface then draw using glDrawPixels
         hud_surface = hud.render(drone, steady_wind, camera)
         hud_data = pygame.image.tostring(hud_surface, "RGBA", True)
@@ -605,6 +771,19 @@ def main():
 
         pygame.display.flip()
         clock.tick(FPS_TARGET)
+
+    # ---- Save flight log to CSV ----
+    if drone.flight_log:
+        log_path = os.path.join(BASE_DIR, "flight_log.csv")
+        try:
+            fieldnames = ["time", "altitude", "speed", "throttle", "roll", "pitch", "yaw", "pos_x", "pos_z"]
+            with open(log_path, "w", newline="") as csvfile:
+                writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
+                writer.writeheader()
+                writer.writerows(drone.flight_log)
+            print(f"[INFO] Flight log saved to {log_path} ({len(drone.flight_log)} entries)")
+        except Exception as e:
+            print(f"[WARN] Could not save flight log: {e}")
 
     pygame.quit()
     sys.exit()

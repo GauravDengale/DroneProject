@@ -691,6 +691,9 @@
             </div>
             
             <div class="nav-tabs">
+                <a href="/landing" class="nav-tab" style="text-decoration:none; color:#94a3b8;">
+                    <i class="fa-solid fa-home"></i> HOME
+                </a>
                 <a href="/" class="nav-tab" style="text-decoration: none; color: #00f0ff; background: rgba(0, 240, 255, 0.15); border: 1px solid #00f0ff;">
                     <i class="fa-solid fa-gamepad"></i> 🎮 FLY LIVE (SIMULATOR)
                 </a>
@@ -1085,6 +1088,27 @@
                     </div>
                 </div>
 
+                <!-- PERFORMANCE ANALYSIS CHARTS -->
+                <div class="progress-card" id="perfChartsSection">
+                    <div class="progress-header">
+                        <span><i class="fa-solid fa-chart-area" style="color:var(--accent-cyan);"></i> 📊 PERFORMANCE ANALYSIS</span>
+                    </div>
+
+                    <div style="background:rgba(16,24,40,0.6);border-radius:10px;padding:15px;border:1px solid rgba(0,240,255,0.15);margin-bottom:12px;">
+                        <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:1px;color:var(--accent-cyan);margin-bottom:8px;font-weight:600;">
+                            <i class="fa-solid fa-arrow-trend-up"></i> Thrust vs Payload
+                        </div>
+                        <canvas id="chartThrustPayload" height="180" style="max-height:180px;"></canvas>
+                    </div>
+
+                    <div style="background:rgba(16,24,40,0.6);border-radius:10px;padding:15px;border:1px solid rgba(0,240,255,0.15);">
+                        <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:1px;color:var(--accent-cyan);margin-bottom:8px;font-weight:600;">
+                            <i class="fa-solid fa-battery-three-quarters"></i> Flight Time vs Battery Capacity
+                        </div>
+                        <canvas id="chartFlightBattery" height="180" style="max-height:180px;"></canvas>
+                    </div>
+                </div>
+
             </div>
         </aside>
 
@@ -1139,6 +1163,10 @@
                     <span><i class="fa-solid fa-rotate"></i> YAW ROTATION</span>
                     <i class="fa-solid fa-play"></i>
                 </button>
+
+                <a href="/api/download-log" target="_blank" class="btn-sim-action" style="text-decoration:none; display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:12px 20px; border-radius:8px; background:rgba(16,185,129,0.15); border:1px solid #10b981; color:#10b981; font-weight:600; cursor:pointer;">
+                    <i class="fa-solid fa-download"></i> Download Flight Log (CSV)
+                </a>
             </div>
 
             <!-- BENCHMARK RESULT 1: HOVER STABILITY -->
@@ -1183,6 +1211,8 @@
     <!-- Three.js and OrbitControls -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <!-- Chart.js for Performance Analysis -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 
     <script>
         // ================= COMPONENT DATABASE =================
@@ -1219,7 +1249,7 @@
         };
 
         // Current Drone State
-        let currentBuild = {
+        const currentBuild = {
             frame: 'x210',
             motor: '2205',
             prop: '5045',
@@ -1227,6 +1257,23 @@
             fc: 'f4mini',
             payload: 'none'
         };
+
+        // Global droneConfig Proxy for backend API synchronization
+        const droneConfig = new Proxy(currentBuild, {
+            get(target, prop) {
+                if (prop === 'motors' || prop === 'motor') return target.motor;
+                if (prop === 'propellers' || prop === 'prop') return target.prop;
+                if (prop === 'electronics' || prop === 'fc') return target.fc;
+                return target[prop];
+            },
+            set(target, prop, value) {
+                if (prop === 'motors' || prop === 'motor') target.motor = value;
+                else if (prop === 'propellers' || prop === 'prop') target.prop = value;
+                else if (prop === 'electronics' || prop === 'fc') target.fc = value;
+                else target[prop] = value;
+                return true;
+            }
+        });
 
         // ================= 3D VISUALIZATION ENGINE =================
         let scene, camera, renderer, orbitControls;
@@ -1495,6 +1542,9 @@
 
             // Validation Alerts
             updateValidation(twr, totalMassKg, payloadCapacityKg);
+
+            // Update Performance Charts
+            updatePerformanceCharts();
         }
 
         function updateValidation(twr, totalMassKg, payloadCapacityKg) {
@@ -1544,6 +1594,25 @@
             calculateMetrics();
         }
 
+        function updateUISelections() {
+            const catMap = { frame: 'cat-frames', motor: 'cat-motors', prop: 'cat-props', battery: 'cat-batteries', fc: 'cat-electronics', payload: 'cat-payload' };
+            Object.keys(catMap).forEach(type => {
+                const container = document.getElementById(catMap[type]);
+                const val = currentBuild[type];
+                if (container && val) {
+                    const items = container.querySelectorAll('.component-item');
+                    items.forEach(item => {
+                        const clickAttr = item.getAttribute('onclick') || '';
+                        if (clickAttr.includes(`'${val}'`)) {
+                            item.classList.add('selected');
+                        } else {
+                            item.classList.remove('selected');
+                        }
+                    });
+                }
+            });
+        }
+
         function toggleCategory(cat) {
             const el = document.getElementById(`cat-${cat}`);
             if (el) {
@@ -1552,26 +1621,315 @@
         }
 
         function resetBuilder() {
-            currentBuild = { frame: 'x210', motor: '2205', prop: '5045', battery: '4s1500', fc: 'f4mini', payload: 'none' };
+            Object.assign(currentBuild, { frame: 'x210', motor: '2205', prop: '5045', battery: '4s1500', fc: 'f4mini', payload: 'none' });
+            updateUISelections();
             rebuild3DModel();
             calculateMetrics();
             reset3DCamera();
+            showNotification('Builder reset to default build', 'info');
         }
 
         function saveConfiguration() {
-            localStorage.setItem('aerodrone_saved_build', JSON.stringify(currentBuild));
-            alert('Drone configuration saved successfully to Local Storage!');
+            const config = {
+                frame: droneConfig.frame,
+                motors: droneConfig.motors,
+                propellers: droneConfig.propellers,
+                battery: droneConfig.battery,
+                electronics: droneConfig.electronics,
+                payload: droneConfig.payload,
+                timestamp: new Date().toISOString()
+            };
+            fetch('/api/save-config', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(config)
+            }).then(r => r.json()).then(d => {
+                showNotification('Build saved successfully!', 'success');
+            }).catch(() => showNotification('Save failed', 'error'));
         }
 
         function loadConfiguration() {
-            const saved = localStorage.getItem('aerodrone_saved_build');
-            if (saved) {
-                currentBuild = JSON.parse(saved);
-                rebuild3DModel();
-                calculateMetrics();
-                alert('Saved drone configuration loaded successfully!');
-            } else {
-                alert('No saved configuration found.');
+            fetch('/api/load-config')
+                .then(r => r.json())
+                .then(config => {
+                    if (config.frame) {
+                        droneConfig.frame = config.frame;
+                        droneConfig.motors = config.motors || config.motor;
+                        droneConfig.propellers = config.propellers || config.prop;
+                        droneConfig.battery = config.battery;
+                        droneConfig.electronics = config.electronics || config.fc;
+                        droneConfig.payload = config.payload;
+                        updateUISelections();
+                        rebuild3DModel();
+                        calculateMetrics();
+                        showNotification('Build loaded!', 'success');
+                    } else {
+                        showNotification('No saved config found', 'warning');
+                    }
+                }).catch(() => showNotification('Load failed', 'error'));
+        }
+
+        function showNotification(message, type = 'info') {
+            let toast = document.getElementById('toast-notification');
+            if (!toast) {
+                toast = document.createElement('div');
+                toast.id = 'toast-notification';
+                document.body.appendChild(toast);
+            }
+            
+            let bgColor = 'rgba(16, 185, 129, 0.95)';
+            let borderColor = '#10b981';
+            let icon = 'fa-circle-check';
+            if (type === 'error' || type === 'danger') {
+                bgColor = 'rgba(239, 68, 68, 0.95)';
+                borderColor = '#ef4444';
+                icon = 'fa-circle-xmark';
+            } else if (type === 'warning') {
+                bgColor = 'rgba(245, 158, 11, 0.95)';
+                borderColor = '#f59e0b';
+                icon = 'fa-triangle-exclamation';
+            } else if (type === 'info') {
+                bgColor = 'rgba(0, 240, 255, 0.95)';
+                borderColor = '#00f0ff';
+                icon = 'fa-circle-info';
+            }
+
+            toast.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                z-index: 999999;
+                background: ${bgColor};
+                color: #ffffff;
+                padding: 12px 20px;
+                border-radius: 8px;
+                border: 1px solid ${borderColor};
+                box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+                font-family: var(--font-main, sans-serif);
+                font-size: 0.88rem;
+                font-weight: 600;
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                opacity: 0;
+                transform: translateY(-10px);
+                transition: opacity 0.3s ease, transform 0.3s ease;
+                pointer-events: none;
+            `;
+            toast.innerHTML = `<i class="fa-solid ${icon}"></i> <span>${message}</span>`;
+
+            requestAnimationFrame(() => {
+                toast.style.opacity = '1';
+                toast.style.transform = 'translateY(0)';
+            });
+
+            clearTimeout(toast._timeout);
+            toast._timeout = setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(-10px)';
+            }, 2500);
+        }
+
+        // ================= PERFORMANCE CHARTS =================
+        let chartThrustPayloadInstance = null;
+        let chartFlightBatteryInstance = null;
+
+        function updatePerformanceCharts() {
+            if (typeof Chart === 'undefined') return;
+
+            const frame = DB.frames[currentBuild.frame];
+            const motor = DB.motors[currentBuild.motor];
+            const prop = DB.props[currentBuild.prop];
+            const battery = DB.batteries[currentBuild.battery];
+            const fc = DB.fc[currentBuild.fc];
+            const payload = DB.payload[currentBuild.payload];
+
+            if (!frame || !motor || !prop || !battery || !fc) return;
+
+            const numRotors = frame.rotors;
+            const baseDroneMassGrams = frame.mass + (motor.mass * numRotors) + (prop.mass * numRotors) + battery.mass + fc.mass;
+            const baseDroneMassKg = baseDroneMassGrams / 1000.0;
+            const totalThrustKg = (motor.maxThrust * numRotors) / 1000.0;
+
+            // 1. Thrust vs Payload (Line Chart)
+            const maxPayload = Math.max(2.0, Math.ceil(totalThrustKg * 0.6));
+            const step = maxPayload / 5;
+            const payloadLabels = [];
+            const availableThrustData = [];
+
+            for (let p = 0; p <= maxPayload + 0.001; p += step) {
+                payloadLabels.push(p.toFixed(1) + ' kg');
+                const avail = Math.max(0, totalThrustKg - (baseDroneMassKg + p));
+                availableThrustData.push(Number(avail.toFixed(2)));
+            }
+
+            const ctx1 = document.getElementById('chartThrustPayload');
+            if (ctx1) {
+                if (!chartThrustPayloadInstance) {
+                    chartThrustPayloadInstance = new Chart(ctx1, {
+                        type: 'line',
+                        data: {
+                            labels: payloadLabels,
+                            datasets: [{
+                                label: 'Available Thrust (kg)',
+                                data: availableThrustData,
+                                borderColor: '#00f0ff',
+                                backgroundColor: 'rgba(0, 240, 255, 0.12)',
+                                borderWidth: 2,
+                                pointBackgroundColor: '#00f0ff',
+                                pointBorderColor: '#ffffff',
+                                pointRadius: 3,
+                                pointHoverRadius: 5,
+                                fill: true,
+                                tension: 0.3
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            animation: { duration: 350 },
+                            plugins: {
+                                legend: {
+                                    display: true,
+                                    labels: {
+                                        color: '#94a3b8',
+                                        font: { size: 10, family: "'Inter', sans-serif" },
+                                        boxWidth: 12
+                                    }
+                                },
+                                tooltip: {
+                                    backgroundColor: 'rgba(11, 15, 25, 0.95)',
+                                    titleColor: '#00f0ff',
+                                    bodyColor: '#f8fafc',
+                                    borderColor: 'rgba(0, 240, 255, 0.3)',
+                                    borderWidth: 1
+                                }
+                            },
+                            scales: {
+                                x: {
+                                    grid: { color: 'rgba(255, 255, 255, 0.07)' },
+                                    ticks: { color: '#94a3b8', font: { size: 9 } },
+                                    title: {
+                                        display: true,
+                                        text: 'Payload (kg)',
+                                        color: '#94a3b8',
+                                        font: { size: 10 }
+                                    }
+                                },
+                                y: {
+                                    grid: { color: 'rgba(255, 255, 255, 0.07)' },
+                                    ticks: { color: '#94a3b8', font: { size: 9 } },
+                                    title: {
+                                        display: true,
+                                        text: 'Available Thrust (kg)',
+                                        color: '#94a3b8',
+                                        font: { size: 10 }
+                                    },
+                                    beginAtZero: true
+                                }
+                            }
+                        }
+                    });
+                } else {
+                    chartThrustPayloadInstance.data.labels = payloadLabels;
+                    chartThrustPayloadInstance.data.datasets[0].data = availableThrustData;
+                    chartThrustPayloadInstance.update();
+                }
+            }
+
+            // 2. Flight Time vs Battery Capacity (Bar Chart)
+            const massNoBatteryG = frame.mass + (motor.mass * numRotors) + (prop.mass * numRotors) + fc.mass + (payload ? payload.mass : 0);
+            const batterySizes = [
+                { label: `${battery.capacity} mAh (Current)`, mult: 1.0 },
+                { label: `${Math.round(battery.capacity * 1.5)} mAh (1.5x)`, mult: 1.5 },
+                { label: `${battery.capacity * 2} mAh (2.0x)`, mult: 2.0 }
+            ];
+
+            const flightTimeLabels = [];
+            const flightTimeData = [];
+
+            batterySizes.forEach(item => {
+                flightTimeLabels.push(item.label);
+                const bMass = battery.mass * item.mult;
+                const bWh = battery.wh * item.mult;
+                const totalMassG = massNoBatteryG + bMass;
+                const hoverThrustPerMotor = totalMassG / numRotors;
+                const hoverPowerMotor = hoverThrustPerMotor * motor.hoverPowerPerG;
+                const totalHoverPowerW = (hoverPowerMotor * numRotors) + fc.power;
+                const usableEnergyWh = bWh * 0.85;
+                const flightTimeMin = (usableEnergyWh / totalHoverPowerW) * 60.0;
+                flightTimeData.push(Number(flightTimeMin.toFixed(1)));
+            });
+
+            const ctx2 = document.getElementById('chartFlightBattery');
+            if (ctx2) {
+                if (!chartFlightBatteryInstance) {
+                    chartFlightBatteryInstance = new Chart(ctx2, {
+                        type: 'bar',
+                        data: {
+                            labels: flightTimeLabels,
+                            datasets: [{
+                                label: 'Flight Time (minutes)',
+                                data: flightTimeData,
+                                backgroundColor: [
+                                    'rgba(0, 240, 255, 0.65)',
+                                    'rgba(16, 185, 129, 0.65)',
+                                    'rgba(168, 85, 247, 0.65)'
+                                ],
+                                borderColor: [
+                                    '#00f0ff',
+                                    '#10b981',
+                                    '#a855f7'
+                                ],
+                                borderWidth: 1.5,
+                                borderRadius: 6
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            animation: { duration: 350 },
+                            plugins: {
+                                legend: {
+                                    display: true,
+                                    labels: {
+                                        color: '#94a3b8',
+                                        font: { size: 10, family: "'Inter', sans-serif" },
+                                        boxWidth: 12
+                                    }
+                                },
+                                tooltip: {
+                                    backgroundColor: 'rgba(11, 15, 25, 0.95)',
+                                    titleColor: '#00f0ff',
+                                    bodyColor: '#f8fafc',
+                                    borderColor: 'rgba(0, 240, 255, 0.3)',
+                                    borderWidth: 1
+                                }
+                            },
+                            scales: {
+                                x: {
+                                    grid: { color: 'rgba(255, 255, 255, 0.07)' },
+                                    ticks: { color: '#94a3b8', font: { size: 9 } }
+                                },
+                                y: {
+                                    grid: { color: 'rgba(255, 255, 255, 0.07)' },
+                                    ticks: { color: '#94a3b8', font: { size: 9 } },
+                                    title: {
+                                        display: true,
+                                        text: 'Flight Time (min)',
+                                        color: '#94a3b8',
+                                        font: { size: 10 }
+                                    },
+                                    beginAtZero: true
+                                }
+                            }
+                        }
+                    });
+                } else {
+                    chartFlightBatteryInstance.data.labels = flightTimeLabels;
+                    chartFlightBatteryInstance.data.datasets[0].data = flightTimeData;
+                    chartFlightBatteryInstance.update();
+                }
             }
         }
 
