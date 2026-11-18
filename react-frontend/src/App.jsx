@@ -1,40 +1,79 @@
 import React, { useState } from 'react';
-import Navbar from './components/Navbar';
-import LandingPage from './components/LandingPage';
-import FlightSimulator from './components/FlightSimulator';
-import DroneBuilder from './components/DroneBuilder';
+import DroneForgeNavbar from './components/DroneForgeNavbar';
+import DroneForgeBuilder from './components/DroneForgeBuilder';
+import DroneForgeSimulator from './components/DroneForgeSimulator';
 import ClassicDashboard from './components/ClassicDashboard';
+import ExportModal from './components/ExportModal';
+import { COMPONENT_CATALOG } from './data/droneForgeData';
 
 export default function App() {
-  const [activeView, setActiveView] = useState('simulator'); // 'landing' | 'simulator' | 'builder' | 'classic'
-  const [isAirborne, setIsAirborne] = useState(false);
+  const [activeView, setActiveView] = useState('builder'); // 'builder' | 'simulator' | 'classic'
+  const [isExportOpen, setIsExportOpen] = useState(false);
+
+  // Initial drone build matching Figure 7.5 of the Black Book report
+  const [installedComponents, setInstalledComponents] = useState(() => {
+    const frame = COMPONENT_CATALOG.frames[0]; // X-Frame 250 (120g)
+    const motor = COMPONENT_CATALOG.motors[0]; // Motor 2212 (45g * 4 = 180g)
+    const prop = COMPONENT_CATALOG.propellers[0]; // Propeller 5x4 (8g * 4 = 32g)
+    const bat = COMPONENT_CATALOG.power[1]; // 4S 1500mAh LiPo (180g)
+    const fc = COMPONENT_CATALOG.electronics[0]; // Flight Controller F4 (8g)
+
+    return [
+      { ...frame, instanceId: `frame-init` },
+      ...Array.from({ length: 4 }).map((_, i) => ({ ...motor, instanceId: `motor-${i}-init` })),
+      ...Array.from({ length: 4 }).map((_, i) => ({ ...prop, instanceId: `prop-${i}-init` })),
+      { ...bat, instanceId: `bat-init` },
+      { ...fc, instanceId: `fc-init` },
+    ];
+  });
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
-      <Navbar
+    <div style={{
+      minHeight: '100vh',
+      display: 'flex',
+      flexDirection: 'column',
+      background: '#070a12',
+      color: '#f1f5f9',
+      fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+    }}>
+      {/* Top Navigation Bar */}
+      <DroneForgeNavbar
         activeView={activeView}
         setActiveView={setActiveView}
-        isAirborne={isAirborne}
+        onExport={() => setIsExportOpen(true)}
+        hasBuild={installedComponents.length > 0}
       />
 
-      <main style={{ flex: 1 }}>
-        {activeView === 'landing' && <LandingPage setActiveView={setActiveView} />}
-        {activeView === 'simulator' && <FlightSimulator setIsAirborne={setIsAirborne} />}
-        {activeView === 'builder' && <DroneBuilder />}
-        {activeView === 'classic' && <ClassicDashboard />}
+      {/* Main View Router */}
+      <main style={{ flex: 1, position: 'relative' }}>
+        {activeView === 'builder' && (
+          <DroneForgeBuilder
+            installedComponents={installedComponents}
+            setInstalledComponents={setInstalledComponents}
+            onProceedToSimulate={() => setActiveView('simulator')}
+          />
+        )}
+
+        {activeView === 'simulator' && (
+          <DroneForgeSimulator
+            installedComponents={installedComponents}
+            setInstalledComponents={setInstalledComponents}
+            onBackToBuilder={() => setActiveView('builder')}
+          />
+        )}
+
+        {activeView === 'classic' && (
+          <ClassicDashboard />
+        )}
       </main>
 
-      <footer style={{
-        textAlign: 'center',
-        padding: '20px',
-        color: 'var(--text-muted)',
-        fontSize: '0.75rem',
-        borderTop: '1px solid var(--border-subtle)',
-        background: 'rgba(5, 10, 20, 0.95)',
-        fontFamily: 'var(--font-mono)',
-      }}>
-        ⚡ AERODRONE PRO // REACT EDITION — FINAL YEAR PROJECT 2026 // FLASK SOCKET.IO BACKEND READY
-      </footer>
+      {/* Export Specification Modal */}
+      <ExportModal
+        isOpen={isExportOpen}
+        onClose={() => setIsExportOpen(false)}
+        installedComponents={installedComponents}
+        activeView={activeView}
+      />
     </div>
   );
 }

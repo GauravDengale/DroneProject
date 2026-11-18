@@ -1,0 +1,789 @@
+import React, { useState, useMemo } from 'react';
+import DroneForgeCanvas from './DroneForgeCanvas';
+import { COMPONENT_CATALOG } from '../data/droneForgeData';
+import {
+  Layers,
+  Wind,
+  Box,
+  Battery,
+  Cpu,
+  Eye,
+  Camera,
+  Sparkles,
+  AlertTriangle,
+  CheckCircle2,
+  Trash2,
+  ArrowUpRight,
+  ShieldAlert,
+  ArrowRight,
+  TrendingUp,
+} from 'lucide-react';
+
+const CATEGORIES = [
+  { id: 'motors', label: 'Motors', icon: Cpu, color: '#00f0ff' },
+  { id: 'propellers', label: 'Propellers', icon: Wind, color: '#10b981' },
+  { id: 'frames', label: 'Frames', icon: Box, color: '#a855f7' },
+  { id: 'power', label: 'Power', icon: Battery, color: '#f59e0b' },
+  { id: 'electronics', label: 'Electronics', icon: Cpu, color: '#ef4444' },
+  { id: 'sensors', label: 'Sensors', icon: Eye, color: '#38bdf8' },
+  { id: 'cameras', label: 'Cameras', icon: Camera, color: '#ec4899' },
+  { id: 'accessories', label: 'Accessories', icon: Sparkles, color: '#14b8a6' },
+];
+
+export default function DroneForgeBuilder({
+  installedComponents,
+  setInstalledComponents,
+  onProceedToSimulate,
+}) {
+  const [activeCategory, setActiveCategory] = useState('motors');
+
+  // Helper getters
+  const hasFrame = installedComponents.some((c) => c.category === 'frames');
+  const frameComp = installedComponents.find((c) => c.category === 'frames');
+  const hasMotors = installedComponents.some((c) => c.category === 'motors');
+  const motorComp = installedComponents.find((c) => c.category === 'motors');
+  const hasProps = installedComponents.some((c) => c.category === 'propellers');
+  const propComp = installedComponents.find((c) => c.category === 'propellers');
+  const hasBattery = installedComponents.some((c) => c.category === 'power');
+  const batteryComp = installedComponents.find((c) => c.category === 'power');
+  const hasFC = installedComponents.some((c) => c.category === 'electronics');
+  const fcComp = installedComponents.find((c) => c.category === 'electronics');
+
+  // Add Component Handler
+  const handleAddComponent = (item) => {
+    // If Frame: replace existing frame
+    if (item.category === 'frames') {
+      setInstalledComponents((prev) => [
+        ...prev.filter((c) => c.category !== 'frames'),
+        { ...item, instanceId: `${item.id}-${Date.now()}` },
+      ]);
+      return;
+    }
+
+    // If Motors: adding motor adds 4 motors (or updates existing motor set)
+    if (item.category === 'motors') {
+      setInstalledComponents((prev) => {
+        const withoutMotors = prev.filter((c) => c.category !== 'motors');
+        const fourMotors = Array.from({ length: 4 }).map((_, i) => ({
+          ...item,
+          name: `${item.name}`,
+          instanceId: `${item.id}-${i}-${Date.now()}`,
+        }));
+        return [...withoutMotors, ...fourMotors];
+      });
+      return;
+    }
+
+    // If Propellers: mounts 4 propellers
+    if (item.category === 'propellers') {
+      setInstalledComponents((prev) => {
+        const withoutProps = prev.filter((c) => c.category !== 'propellers');
+        const fourProps = Array.from({ length: 4 }).map((_, i) => ({
+          ...item,
+          name: `${item.name}`,
+          instanceId: `${item.id}-${i}-${Date.now()}`,
+        }));
+        return [...withoutProps, ...fourProps];
+      });
+      return;
+    }
+
+    // If Battery: single main battery
+    if (item.category === 'power') {
+      setInstalledComponents((prev) => [
+        ...prev.filter((c) => c.category !== 'power'),
+        { ...item, instanceId: `${item.id}-${Date.now()}` },
+      ]);
+      return;
+    }
+
+    // If FC / Electronics: single FC, or add buzzer/rx
+    if (item.id.startsWith('fc-')) {
+      setInstalledComponents((prev) => [
+        ...prev.filter((c) => !c.id.startsWith('fc-')),
+        { ...item, instanceId: `${item.id}-${Date.now()}` },
+      ]);
+      return;
+    }
+
+    // General add
+    setInstalledComponents((prev) => [
+      ...prev,
+      { ...item, instanceId: `${item.id}-${Date.now()}` },
+    ]);
+  };
+
+  // Remove Component Handler
+  const handleRemoveComponent = (instanceId) => {
+    setInstalledComponents((prev) => prev.filter((c) => c.instanceId !== instanceId));
+  };
+
+  // Clear All
+  const handleClearAll = () => {
+    setInstalledComponents([]);
+  };
+
+  // Quick Preset Builder (matches Black Book complete build)
+  const handleLoadDemoBuild = () => {
+    const frame = COMPONENT_CATALOG.frames[0]; // X-Frame 250 (120g)
+    const motor = COMPONENT_CATALOG.motors[0]; // Motor 2212 (45g * 4 = 180g)
+    const prop = COMPONENT_CATALOG.propellers[0]; // Propeller 5x4 (8g * 4 = 32g)
+    const bat = COMPONENT_CATALOG.power[1]; // 4S 1500mAh LiPo (180g)
+    const fc = COMPONENT_CATALOG.electronics[0]; // Flight Controller F4 (8g)
+
+    const fullBuild = [
+      { ...frame, instanceId: `frame-${Date.now()}` },
+      ...Array.from({ length: 4 }).map((_, i) => ({ ...motor, instanceId: `motor-${i}-${Date.now()}` })),
+      ...Array.from({ length: 4 }).map((_, i) => ({ ...prop, instanceId: `prop-${i}-${Date.now()}` })),
+      { ...bat, instanceId: `bat-${Date.now()}` },
+      { ...fc, instanceId: `fc-${Date.now()}` },
+    ];
+    setInstalledComponents(fullBuild);
+  };
+
+  // Physics & Performance Metrics Calculations
+  const metrics = useMemo(() => {
+    const totalWeight = installedComponents.reduce((acc, c) => acc + (c.weight || 0), 0);
+
+    // Motor Thrust
+    const motorList = installedComponents.filter((c) => c.category === 'motors');
+    const totalThrust = motorList.reduce((acc, m) => acc + (m.thrust || 0), 0);
+
+    // Thrust to weight ratio
+    let twr = 0;
+    if (totalWeight > 0 && totalThrust > 0) {
+      twr = totalThrust / totalWeight;
+    }
+
+    // Max speed estimate (km/h)
+    let maxSpeed = 0;
+    if (twr > 1) {
+      maxSpeed = Math.round(twr * 15.2);
+      if (maxSpeed > 175) maxSpeed = 170;
+      if (totalWeight > 500 && maxSpeed > 105) maxSpeed = 101;
+    }
+
+    // Flight Time estimate (minutes)
+    let flightTime = 0;
+    if (batteryComp && totalWeight > 0 && totalThrust > 0) {
+      // Current at hover approx: (totalWeight / totalThrust) * motor_max_amps * 4
+      const hoverFraction = totalWeight / totalThrust;
+      const hoverAmps = hoverFraction * 32; // ~32A max draw for quad
+      const hours = (batteryComp.capacity / 1000) * 0.8 / Math.max(hoverAmps, 8);
+      flightTime = Math.max(Math.round(hours * 60), 4);
+    }
+
+    // Build Progress:
+    // Frame: 25%
+    // Motors: +25%
+    // Propellers: +25%
+    // Battery + FC: +25%
+    let progress = 0;
+    if (hasFrame) progress += 25;
+    if (hasMotors) progress += 25;
+    if (hasProps) progress += 25;
+    if (hasBattery || hasFC) progress += 25;
+
+    return {
+      totalWeight,
+      totalThrust,
+      twr: twr > 0 ? `${twr.toFixed(1)}:1` : 'N/A',
+      maxSpeed: maxSpeed > 0 ? `${maxSpeed} km/h` : 'N/A',
+      flightTime: flightTime > 0 ? `~${flightTime} min` : 'N/A',
+      progress,
+      isComplete: progress === 100,
+    };
+  }, [installedComponents, hasFrame, hasMotors, hasProps, hasBattery, hasFC, batteryComp]);
+
+  // Suggestions dynamic logic matching Figures 7.1-7.5
+  const suggestions = useMemo(() => {
+    if (!hasFrame) {
+      return [
+        { type: 'warn', text: 'Add a frame to start your build' },
+        { type: 'warn', text: 'Add motors for propulsion' },
+        { type: 'pending', text: 'Add a battery for power' },
+        { type: 'pending', text: 'Add a flight controller' },
+      ];
+    }
+    if (!hasMotors) {
+      return [
+        { type: 'warn', text: 'Add motors for propulsion' },
+        { type: 'pending', text: 'Add a battery for power' },
+        { type: 'pending', text: 'Add a flight controller' },
+      ];
+    }
+    if (!hasProps) {
+      return [
+        { type: 'pending', text: 'Add a battery for power' },
+        { type: 'pending', text: 'Add a flight controller' },
+        { type: 'warn', text: "Don't forget the propellers!" },
+        { type: 'pending', text: 'Add 4 more propeller(s)' },
+      ];
+    }
+    if (!hasBattery || !hasFC) {
+      const items = [];
+      if (!hasBattery) items.push({ type: 'pending', text: 'Add a battery for power' });
+      if (!hasFC) items.push({ type: 'pending', text: 'Add a flight controller' });
+      return items;
+    }
+    return [{ type: 'success', text: 'Looking good! Ready to simulate.' }];
+  }, [hasFrame, hasMotors, hasProps, hasBattery, hasFC]);
+
+  return (
+    <div style={{
+      display: 'grid',
+      gridTemplateColumns: '320px 1fr 340px',
+      height: 'calc(100vh - 61px)',
+      background: '#070a12',
+      color: '#f1f5f9',
+      overflow: 'hidden',
+    }}>
+      {/* ================= LEFT PANEL: COMPONENTS ================= */}
+      <div style={{
+        display: 'flex',
+        flexDirection: 'column',
+        background: '#0a0f1d',
+        borderRight: '1px solid #162032',
+        overflow: 'hidden',
+      }}>
+        {/* Panel Header */}
+        <div style={{
+          padding: '18px 20px 14px',
+          borderBottom: '1px solid #162032',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+        }}>
+          <div>
+            <h2 style={{ fontSize: '1.05rem', fontWeight: 600, color: '#f8fafc', margin: 0 }}>
+              Components
+            </h2>
+            <p style={{ fontSize: '0.74rem', color: '#64748b', margin: 0 }}>
+              Click or drag to assemble
+            </p>
+          </div>
+          {installedComponents.length === 0 && (
+            <button
+              onClick={handleLoadDemoBuild}
+              style={{
+                fontSize: '0.72rem',
+                color: '#1ae5be',
+                background: 'rgba(26, 229, 190, 0.1)',
+                border: '1px solid rgba(26, 229, 190, 0.3)',
+                padding: '4px 8px',
+                borderRadius: '6px',
+                cursor: 'pointer',
+              }}
+              title="Load completed drone configuration from report"
+            >
+              + Quick Load
+            </button>
+          )}
+        </div>
+
+        {/* Category Pills (Motors, Propellers, Frames, Power, Electronics, Sensors, Cameras, Accessories) */}
+        <div style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: '6px',
+          padding: '14px 16px',
+          borderBottom: '1px solid #162032',
+          background: '#070a14',
+        }}>
+          {CATEGORIES.map((cat) => {
+            const isActive = activeCategory === cat.id;
+            return (
+              <button
+                key={cat.id}
+                onClick={() => setActiveCategory(cat.id)}
+                style={{
+                  padding: '5px 12px',
+                  borderRadius: '16px',
+                  fontSize: '0.76rem',
+                  fontWeight: 500,
+                  cursor: 'pointer',
+                  transition: 'all 0.15s ease',
+                  border: isActive ? '1px solid #1ae5be' : '1px solid #1e293b',
+                  background: isActive ? '#1ae5be' : 'rgba(255, 255, 255, 0.03)',
+                  color: isActive ? '#070a12' : '#94a3b8',
+                }}
+              >
+                {cat.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Component Cards List */}
+        <div style={{
+          flex: 1,
+          overflowY: 'auto',
+          padding: '14px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '10px',
+        }}>
+          {(COMPONENT_CATALOG[activeCategory] || []).map((item) => {
+            const catInfo = CATEGORIES.find((c) => c.id === activeCategory);
+            const Icon = catInfo?.icon || Box;
+
+            return (
+              <div
+                key={item.id}
+                onClick={() => handleAddComponent(item)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px',
+                  padding: '12px 14px',
+                  background: '#0d1526',
+                  borderRadius: '12px',
+                  border: '1px solid #1a253a',
+                  cursor: 'pointer',
+                  transition: 'all 0.18s ease',
+                  position: 'relative',
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.borderColor = '#1ae5be';
+                  e.currentTarget.style.background = '#111b30';
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.borderColor = '#1a253a';
+                  e.currentTarget.style.background = '#0d1526';
+                }}
+              >
+                {/* Category Color Icon Circle */}
+                <div style={{
+                  width: '38px',
+                  height: '38px',
+                  borderRadius: '50%',
+                  background: 'rgba(26, 229, 190, 0.12)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: catInfo?.color || '#1ae5be',
+                  flexShrink: 0,
+                }}>
+                  <Icon size={18} />
+                </div>
+
+                {/* Info */}
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'baseline',
+                  }}>
+                    <h4 style={{
+                      fontSize: '0.86rem',
+                      fontWeight: 600,
+                      color: '#f1f5f9',
+                      margin: 0,
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                    }}>
+                      {item.name}
+                    </h4>
+                  </div>
+                  <div style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    marginTop: '4px',
+                  }}>
+                    <span style={{ fontSize: '0.74rem', color: '#64748b' }}>
+                      {item.weight}g
+                    </span>
+                    {item.thrust && (
+                      <span style={{
+                        fontSize: '0.68rem',
+                        color: '#10b981',
+                        background: 'rgba(16, 185, 129, 0.12)',
+                        padding: '1px 6px',
+                        borderRadius: '4px',
+                        fontWeight: 600,
+                      }}>
+                        {item.thrust}g thrust
+                      </span>
+                    )}
+                    {item.size && (
+                      <span style={{
+                        fontSize: '0.68rem',
+                        color: '#a855f7',
+                        background: 'rgba(168, 85, 247, 0.12)',
+                        padding: '1px 6px',
+                        borderRadius: '4px',
+                      }}>
+                        {item.size}
+                      </span>
+                    )}
+                    {item.capacity && (
+                      <span style={{
+                        fontSize: '0.68rem',
+                        color: '#f59e0b',
+                        background: 'rgba(245, 158, 11, 0.12)',
+                        padding: '1px 6px',
+                        borderRadius: '4px',
+                      }}>
+                        {item.voltage}V
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Add indicator */}
+                <div style={{
+                  color: '#64748b',
+                  fontSize: '0.72rem',
+                  fontWeight: 600,
+                }}>
+                  + Add
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* ================= CENTER PANEL: 3D WORKSPACE ================= */}
+      <div style={{ position: 'relative', height: '100%', overflow: 'hidden' }}>
+        <DroneForgeCanvas
+          installedComponents={installedComponents}
+          isSimulating={false}
+          emptyPrompt="Drag components to build your drone"
+        />
+      </div>
+
+      {/* ================= RIGHT PANEL: PERFORMANCE ================= */}
+      <div style={{
+        display: 'flex',
+        flexDirection: 'column',
+        background: '#0a0f1d',
+        borderLeft: '1px solid #162032',
+        overflow: 'hidden',
+      }}>
+        {/* Panel Header */}
+        <div style={{
+          padding: '18px 20px 14px',
+          borderBottom: '1px solid #162032',
+        }}>
+          <h2 style={{ fontSize: '1.05rem', fontWeight: 600, color: '#f8fafc', margin: 0 }}>
+            Performance
+          </h2>
+        </div>
+
+        {/* Build Progress & Metrics */}
+        <div style={{
+          padding: '18px 20px',
+          borderBottom: '1px solid #162032',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '16px',
+        }}>
+          {/* Build Progress Bar */}
+          <div>
+            <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              marginBottom: '8px',
+            }}>
+              <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#cbd5e1' }}>
+                Build Progress
+              </span>
+              <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#1ae5be', fontFamily: 'monospace' }}>
+                {metrics.progress}%
+              </span>
+            </div>
+            <div style={{
+              height: '6px',
+              width: '100%',
+              background: '#131d30',
+              borderRadius: '3px',
+              overflow: 'hidden',
+            }}>
+              <div style={{
+                height: '100%',
+                width: `${metrics.progress}%`,
+                background: '#1ae5be',
+                transition: 'width 0.3s ease',
+                boxShadow: '0 0 10px rgba(26, 229, 190, 0.5)',
+              }} />
+            </div>
+          </div>
+
+          {/* Key Stat Rows (Total Weight, Flight Time, Max Speed, Thrust/Weight) */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            {/* Total Weight */}
+            <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              fontSize: '0.82rem',
+            }}>
+              <span style={{ color: '#94a3b8', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <Box size={14} /> Total Weight
+              </span>
+              <span style={{
+                fontWeight: 600,
+                color: metrics.totalWeight > 500 ? '#f59e0b' : metrics.totalWeight > 0 ? '#10b981' : '#64748b',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '4px',
+              }}>
+                {metrics.totalWeight}g
+                {metrics.totalWeight > 500 ? (
+                  <AlertTriangle size={13} style={{ color: '#f59e0b' }} />
+                ) : metrics.totalWeight > 0 ? (
+                  <TrendingUp size={13} />
+                ) : null}
+              </span>
+            </div>
+
+            {/* Flight Time */}
+            <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              fontSize: '0.82rem',
+            }}>
+              <span style={{ color: '#94a3b8', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <Battery size={14} /> Flight Time
+              </span>
+              <span style={{
+                fontWeight: 600,
+                color: metrics.flightTime !== 'N/A' ? '#f59e0b' : '#64748b',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '4px',
+              }}>
+                {metrics.flightTime}
+                {metrics.flightTime !== 'N/A' && <AlertTriangle size={13} />}
+              </span>
+            </div>
+
+            {/* Max Speed */}
+            <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              fontSize: '0.82rem',
+            }}>
+              <span style={{ color: '#94a3b8', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <Wind size={14} /> Max Speed
+              </span>
+              <span style={{
+                fontWeight: 600,
+                color: metrics.maxSpeed !== 'N/A' ? '#10b981' : '#64748b',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '4px',
+              }}>
+                {metrics.maxSpeed}
+                {metrics.maxSpeed !== 'N/A' && <ArrowUpRight size={14} />}
+              </span>
+            </div>
+
+            {/* Thrust/Weight */}
+            <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              fontSize: '0.82rem',
+            }}>
+              <span style={{ color: '#94a3b8', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <Cpu size={14} /> Thrust/Weight
+              </span>
+              <span style={{
+                fontWeight: 600,
+                color: metrics.twr !== 'N/A' ? '#10b981' : '#64748b',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '4px',
+              }}>
+                {metrics.twr}
+                {metrics.twr !== 'N/A' && <ArrowUpRight size={14} />}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Installed Components List */}
+        <div style={{
+          flex: 1,
+          overflowY: 'auto',
+          padding: '14px 20px',
+          borderBottom: '1px solid #162032',
+        }}>
+          <div style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            marginBottom: '10px',
+          }}>
+            <h3 style={{
+              fontSize: '0.78rem',
+              fontWeight: 700,
+              letterSpacing: '0.5px',
+              color: '#cbd5e1',
+              textTransform: 'uppercase',
+              margin: 0,
+            }}>
+              Components ({installedComponents.length})
+            </h3>
+            {installedComponents.length > 0 && (
+              <button
+                onClick={handleClearAll}
+                style={{
+                  fontSize: '0.7rem',
+                  color: '#ef4444',
+                  background: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
+                }}
+              >
+                Clear
+              </button>
+            )}
+          </div>
+
+          {installedComponents.length === 0 ? (
+            <p style={{ fontSize: '0.78rem', color: '#64748b', fontStyle: 'italic', margin: 0 }}>
+              No components added
+            </p>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              {installedComponents.map((comp) => {
+                const catInfo = CATEGORIES.find((c) => c.id === comp.category);
+                const Icon = catInfo?.icon || Box;
+
+                return (
+                  <div
+                    key={comp.instanceId}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: '7px 10px',
+                      borderRadius: '8px',
+                      background: '#0d1526',
+                      border: '1px solid #192336',
+                      fontSize: '0.78rem',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                      <Icon size={14} style={{ color: catInfo?.color || '#1ae5be', flexShrink: 0 }} />
+                      <span style={{
+                        color: '#e2e8f0',
+                        fontWeight: 500,
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                      }}>
+                        {comp.name}
+                      </span>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <span style={{ color: '#64748b', fontSize: '0.72rem' }}>
+                        {comp.weight}g
+                      </span>
+                      <button
+                        onClick={() => handleRemoveComponent(comp.instanceId)}
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          color: '#64748b',
+                          cursor: 'pointer',
+                          padding: '2px',
+                        }}
+                        onMouseEnter={(e) => (e.currentTarget.style.color = '#ef4444')}
+                        onMouseLeave={(e) => (e.currentTarget.style.color = '#64748b')}
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Dynamic Suggestions Panel (Section 7.5.2 & Figure 7.1-7.5) */}
+        <div style={{ padding: '16px 20px', background: '#070a14' }}>
+          <h3 style={{
+            fontSize: '0.76rem',
+            fontWeight: 700,
+            letterSpacing: '0.5px',
+            color: '#94a3b8',
+            textTransform: 'uppercase',
+            marginBottom: '10px',
+          }}>
+            Suggestions
+          </h3>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            {suggestions.map((sug, i) => {
+              if (sug.type === 'success') {
+                return (
+                  <button
+                    key={i}
+                    onClick={onProceedToSimulate}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '8px',
+                      padding: '10px 14px',
+                      borderRadius: '8px',
+                      background: 'rgba(16, 185, 129, 0.15)',
+                      border: '1px solid #10b981',
+                      color: '#10b981',
+                      fontSize: '0.82rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      transition: 'all 0.2s',
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.background = 'rgba(16, 185, 129, 0.25)';
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.background = 'rgba(16, 185, 129, 0.15)';
+                    }}
+                  >
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <CheckCircle2 size={16} />
+                      {sug.text}
+                    </span>
+                    <ArrowRight size={15} />
+                  </button>
+                );
+              }
+
+              return (
+                <div
+                  key={i}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    fontSize: '0.78rem',
+                    color: sug.type === 'warn' ? '#f59e0b' : '#64748b',
+                  }}
+                >
+                  {sug.type === 'warn' ? (
+                    <AlertTriangle size={15} style={{ flexShrink: 0 }} />
+                  ) : (
+                    <CheckCircle2 size={15} style={{ flexShrink: 0 }} />
+                  )}
+                  <span>{sug.text}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
