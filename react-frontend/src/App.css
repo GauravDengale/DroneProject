@@ -1,0 +1,4 @@
+/* App Root Global Overrides */
+#root {
+  min-height: 100vh;
+}

@@ -1,14 +1,17 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>⚡ AeroDrone Pro — Interactive 3D Flight Simulator & Mission Deck</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Orbitron:wght@500;700;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Orbitron:wght@500;700;900&family=JetBrains+Mono:wght@400;500;600&display=swap"
+        rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    
+
     <style>
         :root {
             --bg-primary: #070a12;
@@ -36,7 +39,7 @@
 
         body {
             background-color: var(--bg-primary);
-            background-image: 
+            background-image:
                 radial-gradient(circle at 15% 15%, rgba(0, 240, 255, 0.08) 0%, transparent 40%),
                 radial-gradient(circle at 85% 85%, rgba(157, 78, 221, 0.08) 0%, transparent 40%),
                 linear-gradient(180deg, #070a12 0%, #0a101d 100%);
@@ -81,8 +84,13 @@
         }
 
         @keyframes pulse-glow {
-            0% { box-shadow: 0 0 15px rgba(0, 240, 255, 0.4); }
-            100% { box-shadow: 0 0 28px rgba(0, 240, 255, 0.8); }
+            0% {
+                box-shadow: 0 0 15px rgba(0, 240, 255, 0.4);
+            }
+
+            100% {
+                box-shadow: 0 0 28px rgba(0, 240, 255, 0.8);
+            }
         }
 
         .brand-text h1 {
@@ -134,7 +142,9 @@
         }
 
         @keyframes blink {
-            50% { opacity: 0.3; }
+            50% {
+                opacity: 0.3;
+            }
         }
 
         /* Layout Grid */
@@ -418,7 +428,8 @@
             transition: all 0.15s ease;
         }
 
-        .pad-btn:active, .pad-btn.pressed {
+        .pad-btn:active,
+        .pad-btn.pressed {
             background: var(--accent-cyan);
             color: #000;
             transform: scale(0.96);
@@ -719,6 +730,7 @@
         }
     </style>
 </head>
+
 <body>
 
     <!-- Header -->
@@ -757,10 +769,10 @@
 
     <!-- Main Grid -->
     <div class="dashboard-container">
-        
+
         <!-- Left: Flight Simulator Viewport -->
         <div style="display: flex; flex-direction: column; gap: 20px;">
-            
+
             <div class="glass-card">
                 <div class="card-header">
                     <div class="card-title">
@@ -787,10 +799,14 @@
                     <!-- In-Flight HUD -->
                     <div class="hud-overlay">
                         <div class="hud-panel">
-                            <div class="hud-row"><span>ALTITUDE:</span> <span id="hudAlt" class="hud-val">0.0 m</span></div>
-                            <div class="hud-row"><span>SPEED:</span> <span id="hudSpeed" class="hud-val">0.0 km/h</span></div>
-                            <div class="hud-row"><span>VERT SPEED:</span> <span id="hudVSpd" class="hud-val">0.0 m/s</span></div>
-                            <div class="hud-row"><span>ROTOR RPM:</span> <span id="hudRpm" class="hud-val">0 RPM</span></div>
+                            <div class="hud-row"><span>ALTITUDE:</span> <span id="hudAlt" class="hud-val">0.0 m</span>
+                            </div>
+                            <div class="hud-row"><span>SPEED:</span> <span id="hudSpeed" class="hud-val">0.0 km/h</span>
+                            </div>
+                            <div class="hud-row"><span>VERT SPEED:</span> <span id="hudVSpd" class="hud-val">0.0
+                                    m/s</span></div>
+                            <div class="hud-row"><span>ROTOR RPM:</span> <span id="hudRpm" class="hud-val">0 RPM</span>
+                            </div>
                         </div>
 
                         <div class="hud-mode-pill" id="hudFlightMode">
@@ -798,10 +814,12 @@
                         </div>
 
                         <div class="hud-panel">
-                            <div class="hud-row"><span>PITCH:</span> <span id="hudPitch" class="hud-val">0.0°</span></div>
+                            <div class="hud-row"><span>PITCH:</span> <span id="hudPitch" class="hud-val">0.0°</span>
+                            </div>
                             <div class="hud-row"><span>ROLL:</span> <span id="hudRoll" class="hud-val">0.0°</span></div>
                             <div class="hud-row"><span>YAW:</span> <span id="hudYaw" class="hud-val">0.0°</span></div>
-                            <div class="hud-row"><span>THROTTLE:</span> <span id="hudThr" class="hud-val">0%</span></div>
+                            <div class="hud-row"><span>THROTTLE:</span> <span id="hudThr" class="hud-val">0%</span>
+                            </div>
                         </div>
                     </div>
 
@@ -887,37 +905,50 @@
                         </div>
                         <div class="flight-pad">
                             <div></div>
-                            <button class="pad-btn" onmousedown="setKey('KeyW', true)" onmouseup="setKey('KeyW', false)" ontouchstart="setKey('KeyW', true)" ontouchend="setKey('KeyW', false)">
+                            <button class="pad-btn" onmousedown="setKey('KeyW', true)" onmouseup="setKey('KeyW', false)"
+                                ontouchstart="setKey('KeyW', true)" ontouchend="setKey('KeyW', false)">
                                 <i class="fa-solid fa-arrow-up"></i> Forward (W)
                             </button>
                             <div></div>
 
-                            <button class="pad-btn" onmousedown="setKey('KeyA', true)" onmouseup="setKey('KeyA', false)" ontouchstart="setKey('KeyA', true)" ontouchend="setKey('KeyA', false)">
+                            <button class="pad-btn" onmousedown="setKey('KeyA', true)" onmouseup="setKey('KeyA', false)"
+                                ontouchstart="setKey('KeyA', true)" ontouchend="setKey('KeyA', false)">
                                 <i class="fa-solid fa-arrow-left"></i> Bank Left (A)
                             </button>
-                            <button class="pad-btn" style="background: var(--border-glow); color: #fff;" onclick="toggleHover()">
+                            <button class="pad-btn" style="background: var(--border-glow); color: #fff;"
+                                onclick="toggleHover()">
                                 <i class="fa-solid fa-anchor"></i> <span id="hoverBtnText">Hover</span>
                             </button>
-                            <button class="pad-btn" onmousedown="setKey('KeyD', true)" onmouseup="setKey('KeyD', false)" ontouchstart="setKey('KeyD', true)" ontouchend="setKey('KeyD', false)">
+                            <button class="pad-btn" onmousedown="setKey('KeyD', true)" onmouseup="setKey('KeyD', false)"
+                                ontouchstart="setKey('KeyD', true)" ontouchend="setKey('KeyD', false)">
                                 <i class="fa-solid fa-arrow-right"></i> Bank Right (D)
                             </button>
 
-                            <button class="pad-btn" onmousedown="setKey('KeyQ', true)" onmouseup="setKey('KeyQ', false)" ontouchstart="setKey('KeyQ', true)" ontouchend="setKey('KeyQ', false)">
+                            <button class="pad-btn" onmousedown="setKey('KeyQ', true)" onmouseup="setKey('KeyQ', false)"
+                                ontouchstart="setKey('KeyQ', true)" ontouchend="setKey('KeyQ', false)">
                                 <i class="fa-solid fa-rotate-left"></i> Yaw Left (Q)
                             </button>
-                            <button class="pad-btn" onmousedown="setKey('KeyS', true)" onmouseup="setKey('KeyS', false)" ontouchstart="setKey('KeyS', true)" ontouchend="setKey('KeyS', false)">
+                            <button class="pad-btn" onmousedown="setKey('KeyS', true)" onmouseup="setKey('KeyS', false)"
+                                ontouchstart="setKey('KeyS', true)" ontouchend="setKey('KeyS', false)">
                                 <i class="fa-solid fa-arrow-down"></i> Backward (S)
                             </button>
-                            <button class="pad-btn" onmousedown="setKey('KeyE', true)" onmouseup="setKey('KeyE', false)" ontouchstart="setKey('KeyE', true)" ontouchend="setKey('KeyE', false)">
+                            <button class="pad-btn" onmousedown="setKey('KeyE', true)" onmouseup="setKey('KeyE', false)"
+                                ontouchstart="setKey('KeyE', true)" ontouchend="setKey('KeyE', false)">
                                 <i class="fa-solid fa-rotate-right"></i> Yaw Right (E)
                             </button>
                         </div>
 
                         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px;">
-                            <button class="pad-btn" style="background: linear-gradient(135deg, #0d3b66, #0077b6); color: #fff; padding: 10px;" onmousedown="setKey('Space', true)" onmouseup="setKey('Space', false)" ontouchstart="setKey('Space', true)" ontouchend="setKey('Space', false)">
+                            <button class="pad-btn"
+                                style="background: linear-gradient(135deg, #0d3b66, #0077b6); color: #fff; padding: 10px;"
+                                onmousedown="setKey('Space', true)" onmouseup="setKey('Space', false)"
+                                ontouchstart="setKey('Space', true)" ontouchend="setKey('Space', false)">
                                 <i class="fa-solid fa-chevron-up"></i> Throttle UP (Space)
                             </button>
-                            <button class="pad-btn" style="background: linear-gradient(135deg, #3a0ca3, #4361ee); color: #fff; padding: 10px;" onmousedown="setKey('ShiftLeft', true)" onmouseup="setKey('ShiftLeft', false)" ontouchstart="setKey('ShiftLeft', true)" ontouchend="setKey('ShiftLeft', false)">
+                            <button class="pad-btn"
+                                style="background: linear-gradient(135deg, #3a0ca3, #4361ee); color: #fff; padding: 10px;"
+                                onmousedown="setKey('ShiftLeft', true)" onmouseup="setKey('ShiftLeft', false)"
+                                ontouchstart="setKey('ShiftLeft', true)" ontouchend="setKey('ShiftLeft', false)">
                                 <i class="fa-solid fa-chevron-down"></i> Throttle DOWN (Shift)
                             </button>
                         </div>
@@ -929,12 +960,18 @@
                             <i class="fa-solid fa-keyboard"></i> Keyboard Shortcuts
                         </div>
                         <div class="keybind-list">
-                            <div class="keybind-item"><span>Ascend (Throttle Up)</span> <span class="key-badge">Space</span></div>
-                            <div class="keybind-item"><span>Descend (Throttle Down)</span> <span class="key-badge">Shift</span></div>
-                            <div class="keybind-item"><span>Pitch Forward / Back</span> <span class="key-badge">W / S</span></div>
-                            <div class="keybind-item"><span>Roll Left / Right</span> <span class="key-badge">A / D</span></div>
-                            <div class="keybind-item"><span>Yaw (Rotate Left / Right)</span> <span class="key-badge">Q / E</span></div>
-                            <div class="keybind-item"><span>Auto-Hover Toggle</span> <span class="key-badge">H</span></div>
+                            <div class="keybind-item"><span>Ascend (Throttle Up)</span> <span
+                                    class="key-badge">Space</span></div>
+                            <div class="keybind-item"><span>Descend (Throttle Down)</span> <span
+                                    class="key-badge">Shift</span></div>
+                            <div class="keybind-item"><span>Pitch Forward / Back</span> <span class="key-badge">W /
+                                    S</span></div>
+                            <div class="keybind-item"><span>Roll Left / Right</span> <span class="key-badge">A /
+                                    D</span></div>
+                            <div class="keybind-item"><span>Yaw (Rotate Left / Right)</span> <span class="key-badge">Q /
+                                    E</span></div>
+                            <div class="keybind-item"><span>Auto-Hover Toggle</span> <span class="key-badge">H</span>
+                            </div>
                             <div class="keybind-item"><span>Reset Position</span> <span class="key-badge">R</span></div>
                         </div>
                     </div>
@@ -1016,13 +1053,16 @@
                     </div>
 
                     <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-bottom: 12px;">
-                        <button class="pad-btn" onclick="addWaypoint()" style="padding:9px 4px; border:1px solid var(--accent-cyan); font-size:0.78rem; color:var(--accent-cyan);">
+                        <button class="pad-btn" onclick="addWaypoint()"
+                            style="padding:9px 4px; border:1px solid var(--accent-cyan); font-size:0.78rem; color:var(--accent-cyan);">
                             <i class="fa-solid fa-plus"></i> Add WP
                         </button>
-                        <button class="pad-btn" onclick="sendWaypoints()" style="padding:9px 4px; border:1px solid var(--accent-green); font-size:0.78rem; color:var(--accent-green);">
+                        <button class="pad-btn" onclick="sendWaypoints()"
+                            style="padding:9px 4px; border:1px solid var(--accent-green); font-size:0.78rem; color:var(--accent-green);">
                             <i class="fa-solid fa-paper-plane"></i> Send
                         </button>
-                        <button class="pad-btn" onclick="clearWaypoints()" style="padding:9px 4px; border:1px solid var(--accent-red); font-size:0.78rem; color:var(--accent-red);">
+                        <button class="pad-btn" onclick="clearWaypoints()"
+                            style="padding:9px 4px; border:1px solid var(--accent-red); font-size:0.78rem; color:var(--accent-red);">
                             <i class="fa-solid fa-trash"></i> Clear
                         </button>
                     </div>
@@ -1612,8 +1652,8 @@
                 document.getElementById("hudRpm").textContent = `${rpmEst} RPM`;
             }
             if (data.pitch !== undefined) document.getElementById("hudPitch").textContent = `${parseFloat(data.pitch).toFixed(1)}°`;
-            if (data.roll  !== undefined) document.getElementById("hudRoll").textContent  = `${parseFloat(data.roll).toFixed(1)}°`;
-            if (data.yaw   !== undefined) document.getElementById("hudYaw").textContent   = `${parseFloat(data.yaw).toFixed(0)}°`;
+            if (data.roll !== undefined) document.getElementById("hudRoll").textContent = `${parseFloat(data.roll).toFixed(1)}°`;
+            if (data.yaw !== undefined) document.getElementById("hudYaw").textContent = `${parseFloat(data.yaw).toFixed(0)}°`;
             // Propeller angles from backend
             if (data.prop_angles && data.prop_angles.length === 4) {
                 for (let i = 0; i < 4; i++) {
@@ -1836,4 +1876,5 @@
         }
     </script>
 </body>
+
 </html>
