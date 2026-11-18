@@ -557,6 +557,141 @@
         .terminal-line.info {
             color: var(--accent-cyan);
         }
+
+        /* ===== Sidebar Tab System ===== */
+        .tab-bar {
+            display: flex;
+            gap: 0;
+            border-bottom: 1px solid var(--border-subtle);
+            margin-bottom: 18px;
+        }
+
+        .tab-btn {
+            flex: 1;
+            background: none;
+            border: none;
+            border-bottom: 3px solid transparent;
+            color: var(--text-muted);
+            font-family: var(--font-display);
+            font-size: 0.72rem;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            padding: 10px 4px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        .tab-btn:hover {
+            color: #fff;
+            background: rgba(0, 240, 255, 0.05);
+        }
+
+        .tab-btn.active {
+            color: var(--accent-cyan);
+            border-bottom-color: var(--accent-cyan);
+            background: rgba(0, 240, 255, 0.07);
+        }
+
+        .tab-pane {
+            display: none;
+        }
+
+        .tab-pane.active {
+            display: block;
+        }
+
+        /* Scenario buttons enlarged */
+        .scenario-btn {
+            background: #101b2f;
+            border: 1px solid var(--border-glow);
+            color: var(--text-main);
+            padding: 16px 10px;
+            border-radius: 10px;
+            font-family: var(--font-display);
+            font-size: 0.85rem;
+            font-weight: 700;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 7px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .scenario-btn:hover {
+            background: rgba(0, 240, 255, 0.12);
+            border-color: var(--accent-cyan);
+            transform: translateY(-2px);
+            box-shadow: 0 0 16px rgba(0, 240, 255, 0.25);
+        }
+
+        .scenario-btn .sc-icon {
+            font-size: 1.5rem;
+        }
+
+        .scenario-btn .sc-label {
+            font-size: 0.82rem;
+            text-align: center;
+            line-height: 1.3;
+        }
+
+        /* Nav links */
+        .nav-link {
+            text-decoration: none;
+            padding: 6px 14px;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: 600;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            color: #94a3b8;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s ease;
+        }
+
+        .nav-link:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+        }
+
+        .nav-link.active {
+            background: rgba(0, 240, 255, 0.25);
+            border-color: #00f0ff;
+            color: #00f0ff;
+        }
+
+        /* Download log button inside mission tab */
+        .btn-download-log {
+            width: 100%;
+            margin-top: 14px;
+            padding: 13px;
+            border-radius: 10px;
+            font-family: var(--font-display);
+            font-size: 0.88rem;
+            font-weight: 700;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            cursor: pointer;
+            border: 1px solid #0077b6;
+            background: linear-gradient(135deg, #0d3b66, #0077b6);
+            color: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            transition: all 0.25s ease;
+        }
+
+        .btn-download-log:hover {
+            box-shadow: 0 0 20px rgba(0, 119, 182, 0.5);
+            transform: translateY(-1px);
+        }
     </style>
 </head>
 <body>
@@ -575,14 +710,17 @@
 
         <div class="header-stats" style="display: flex; align-items: center; gap: 15px;">
             <div style="display: flex; gap: 8px;">
-                <a href="/" class="btn-hud" style="text-decoration: none; padding: 6px 14px; border-radius: 6px; font-size: 13px; font-weight: 600; background: rgba(0, 240, 255, 0.25); border: 1px solid #00f0ff; color: #00f0ff;">
-                    <i class="fa-solid fa-gamepad me-1"></i> 🎮 Flight Simulator (Fly Live)
+                <a href="/landing" class="nav-link">
+                    <i class="fa-solid fa-house"></i> Home
                 </a>
-                <a href="/builder" class="btn-hud" style="text-decoration: none; padding: 6px 14px; border-radius: 6px; font-size: 13px; font-weight: 600; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.15); color: #94a3b8;">
-                    <i class="fa-solid fa-wrench me-1"></i> 🛠️ Drone Builder
+                <a href="/" class="nav-link active">
+                    <i class="fa-solid fa-gamepad"></i> Flight Sim
                 </a>
-                <a href="/classic" class="btn-hud" style="text-decoration: none; padding: 6px 14px; border-radius: 6px; font-size: 13px; font-weight: 600; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.15); color: #94a3b8;">
-                    <i class="fa-solid fa-table-columns me-1"></i> 📋 Classic View
+                <a href="/builder" class="nav-link">
+                    <i class="fa-solid fa-wrench"></i> Builder
+                </a>
+                <a href="/classic" class="nav-link">
+                    <i class="fa-solid fa-table-columns"></i> Classic
                 </a>
             </div>
             <div id="statusBadge" class="status-badge">
@@ -682,21 +820,6 @@
                     </div>
                 </div>
 
-                <!-- Drone Views Photo Gallery -->
-                <div style="margin-top: 18px;">
-                    <div class="card-title" style="font-size: 0.92rem; margin-bottom: 8px;">
-                        <i class="fa-solid fa-camera"></i>
-                        <span>Drone Structure Multi-Angle Views</span>
-                    </div>
-                    <div class="gallery-grid">
-                        <div class="gallery-thumb"><img src="/static/images/drone_front.jpg" alt="Front View"><div class="gallery-thumb-label">Front</div></div>
-                        <div class="gallery-thumb"><img src="/static/images/drone_top.jpg" alt="Top View"><div class="gallery-thumb-label">Top</div></div>
-                        <div class="gallery-thumb"><img src="/static/images/drone_back.jpg" alt="Back View"><div class="gallery-thumb-label">Back</div></div>
-                        <div class="gallery-thumb"><img src="/static/images/drone_left.jpg" alt="Left View"><div class="gallery-thumb-label">Left</div></div>
-                        <div class="gallery-thumb"><img src="/static/images/drone_right.jpg" alt="Right View"><div class="gallery-thumb-label">Right</div></div>
-                        <div class="gallery-thumb"><img src="/static/images/drone_bottom.jpg" alt="Bottom View"><div class="gallery-thumb-label">Bottom</div></div>
-                    </div>
-                </div>
             </div>
 
         </div>
@@ -704,100 +827,166 @@
         <!-- Right: Flight Mission Controls & Joysticks -->
         <div class="sidebar">
 
-            <!-- 1-Click Takeoff & Autopilot -->
+            <!-- Tabbed Control Panel -->
             <div class="glass-card">
-                <div class="card-header">
-                    <div class="card-title">
-                        <i class="fa-solid fa-gamepad"></i>
-                        <span>Flight Actions</span>
-                    </div>
+
+                <!-- Tab Bar -->
+                <div class="tab-bar">
+                    <button class="tab-btn active" id="tab-controls" onclick="switchTab('controls')">
+                        <i class="fa-solid fa-gamepad"></i> Controls
+                    </button>
+                    <button class="tab-btn" id="tab-scenarios" onclick="switchTab('scenarios')">
+                        <i class="fa-solid fa-vial-circle-check"></i> Scenarios
+                    </button>
+                    <button class="tab-btn" id="tab-mission" onclick="switchTab('mission')">
+                        <i class="fa-solid fa-map-location-dot"></i> Mission
+                    </button>
                 </div>
 
-                <button id="btnAutoTakeoff" class="btn-main btn-takeoff" onclick="autoTakeoff()">
-                    <i class="fa-solid fa-jet-fighter-up"></i> Auto Takeoff (Hover 5m)
-                </button>
+                <!-- ===== Tab 1: CONTROLS ===== -->
+                <div class="tab-pane active" id="pane-controls">
 
-                <button id="btnAutoLand" class="btn-main btn-land" onclick="autoLand()">
-                    <i class="fa-solid fa-plane-arrival"></i> Auto Land Safely
-                </button>
+                    <!-- 1-Click Takeoff & Autopilot -->
+                    <button id="btnAutoTakeoff" class="btn-main btn-takeoff" onclick="autoTakeoff()">
+                        <i class="fa-solid fa-jet-fighter-up"></i> Auto Takeoff (Hover 5m)
+                    </button>
 
-                <!-- Virtual Flight D-Pad for Mouse / Touch -->
-                <div style="margin-top: 18px;">
-                    <div class="telemetry-label" style="margin-bottom: 8px;">
-                        <i class="fa-solid fa-crosshairs"></i> Directional Flight Pad
+                    <button id="btnAutoLand" class="btn-main btn-land" onclick="autoLand()">
+                        <i class="fa-solid fa-plane-arrival"></i> Auto Land Safely
+                    </button>
+
+                    <!-- Virtual Flight D-Pad -->
+                    <div style="margin-top: 18px;">
+                        <div class="telemetry-label" style="margin-bottom: 8px;">
+                            <i class="fa-solid fa-crosshairs"></i> Directional Flight Pad
+                        </div>
+                        <div class="flight-pad">
+                            <div></div>
+                            <button class="pad-btn" onmousedown="setKey('KeyW', true)" onmouseup="setKey('KeyW', false)" ontouchstart="setKey('KeyW', true)" ontouchend="setKey('KeyW', false)">
+                                <i class="fa-solid fa-arrow-up"></i> Forward (W)
+                            </button>
+                            <div></div>
+
+                            <button class="pad-btn" onmousedown="setKey('KeyA', true)" onmouseup="setKey('KeyA', false)" ontouchstart="setKey('KeyA', true)" ontouchend="setKey('KeyA', false)">
+                                <i class="fa-solid fa-arrow-left"></i> Bank Left (A)
+                            </button>
+                            <button class="pad-btn" style="background: var(--border-glow); color: #fff;" onclick="toggleHover()">
+                                <i class="fa-solid fa-anchor"></i> <span id="hoverBtnText">Hover</span>
+                            </button>
+                            <button class="pad-btn" onmousedown="setKey('KeyD', true)" onmouseup="setKey('KeyD', false)" ontouchstart="setKey('KeyD', true)" ontouchend="setKey('KeyD', false)">
+                                <i class="fa-solid fa-arrow-right"></i> Bank Right (D)
+                            </button>
+
+                            <button class="pad-btn" onmousedown="setKey('KeyQ', true)" onmouseup="setKey('KeyQ', false)" ontouchstart="setKey('KeyQ', true)" ontouchend="setKey('KeyQ', false)">
+                                <i class="fa-solid fa-rotate-left"></i> Yaw Left (Q)
+                            </button>
+                            <button class="pad-btn" onmousedown="setKey('KeyS', true)" onmouseup="setKey('KeyS', false)" ontouchstart="setKey('KeyS', true)" ontouchend="setKey('KeyS', false)">
+                                <i class="fa-solid fa-arrow-down"></i> Backward (S)
+                            </button>
+                            <button class="pad-btn" onmousedown="setKey('KeyE', true)" onmouseup="setKey('KeyE', false)" ontouchstart="setKey('KeyE', true)" ontouchend="setKey('KeyE', false)">
+                                <i class="fa-solid fa-rotate-right"></i> Yaw Right (E)
+                            </button>
+                        </div>
+
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px;">
+                            <button class="pad-btn" style="background: linear-gradient(135deg, #0d3b66, #0077b6); color: #fff; padding: 10px;" onmousedown="setKey('Space', true)" onmouseup="setKey('Space', false)" ontouchstart="setKey('Space', true)" ontouchend="setKey('Space', false)">
+                                <i class="fa-solid fa-chevron-up"></i> Throttle UP (Space)
+                            </button>
+                            <button class="pad-btn" style="background: linear-gradient(135deg, #3a0ca3, #4361ee); color: #fff; padding: 10px;" onmousedown="setKey('ShiftLeft', true)" onmouseup="setKey('ShiftLeft', false)" ontouchstart="setKey('ShiftLeft', true)" ontouchend="setKey('ShiftLeft', false)">
+                                <i class="fa-solid fa-chevron-down"></i> Throttle DOWN (Shift)
+                            </button>
+                        </div>
                     </div>
-                    <div class="flight-pad">
-                        <div></div>
-                        <button class="pad-btn" onmousedown="setKey('KeyW', true)" onmouseup="setKey('KeyW', false)" ontouchstart="setKey('KeyW', true)" ontouchend="setKey('KeyW', false)">
-                            <i class="fa-solid fa-arrow-up"></i> Forward (W)
-                        </button>
-                        <div></div>
 
-                        <button class="pad-btn" onmousedown="setKey('KeyA', true)" onmouseup="setKey('KeyA', false)" ontouchstart="setKey('KeyA', true)" ontouchend="setKey('KeyA', false)">
-                            <i class="fa-solid fa-arrow-left"></i> Bank Left (A)
-                        </button>
-                        <button class="pad-btn" style="background: var(--border-glow); color: #fff;" onclick="toggleHover()">
-                            <i class="fa-solid fa-anchor"></i> <span id="hoverBtnText">Hover</span>
-                        </button>
-                        <button class="pad-btn" onmousedown="setKey('KeyD', true)" onmouseup="setKey('KeyD', false)" ontouchstart="setKey('KeyD', true)" ontouchend="setKey('KeyD', false)">
-                            <i class="fa-solid fa-arrow-right"></i> Bank Right (D)
-                        </button>
-
-                        <button class="pad-btn" onmousedown="setKey('KeyQ', true)" onmouseup="setKey('KeyQ', false)" ontouchstart="setKey('KeyQ', true)" ontouchend="setKey('KeyQ', false)">
-                            <i class="fa-solid fa-rotate-left"></i> Yaw Left (Q)
-                        </button>
-                        <button class="pad-btn" onmousedown="setKey('KeyS', true)" onmouseup="setKey('KeyS', false)" ontouchstart="setKey('KeyS', true)" ontouchend="setKey('KeyS', false)">
-                            <i class="fa-solid fa-arrow-down"></i> Backward (S)
-                        </button>
-                        <button class="pad-btn" onmousedown="setKey('KeyE', true)" onmouseup="setKey('KeyE', false)" ontouchstart="setKey('KeyE', true)" ontouchend="setKey('KeyE', false)">
-                            <i class="fa-solid fa-rotate-right"></i> Yaw Right (E)
-                        </button>
+                    <!-- Keyboard Guide -->
+                    <div style="margin-top: 18px;">
+                        <div class="telemetry-label" style="margin-bottom: 10px;">
+                            <i class="fa-solid fa-keyboard"></i> Keyboard Shortcuts
+                        </div>
+                        <div class="keybind-list">
+                            <div class="keybind-item"><span>Ascend (Throttle Up)</span> <span class="key-badge">Space</span></div>
+                            <div class="keybind-item"><span>Descend (Throttle Down)</span> <span class="key-badge">Shift</span></div>
+                            <div class="keybind-item"><span>Pitch Forward / Back</span> <span class="key-badge">W / S</span></div>
+                            <div class="keybind-item"><span>Roll Left / Right</span> <span class="key-badge">A / D</span></div>
+                            <div class="keybind-item"><span>Yaw (Rotate Left / Right)</span> <span class="key-badge">Q / E</span></div>
+                            <div class="keybind-item"><span>Auto-Hover Toggle</span> <span class="key-badge">H</span></div>
+                            <div class="keybind-item"><span>Reset Position</span> <span class="key-badge">R</span></div>
+                        </div>
                     </div>
 
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px;">
-                        <button class="pad-btn" style="background: linear-gradient(135deg, #0d3b66, #0077b6); color: #fff; padding: 10px;" onmousedown="setKey('Space', true)" onmouseup="setKey('Space', false)" ontouchstart="setKey('Space', true)" ontouchend="setKey('Space', false)">
-                            <i class="fa-solid fa-chevron-up"></i> Throttle UP (Space)
+                </div><!-- /pane-controls -->
+
+                <!-- ===== Tab 2: SCENARIOS ===== -->
+                <div class="tab-pane" id="pane-scenarios">
+                    <div id="scenarioCountdown" style="display:none; font-family: var(--font-mono); font-size: 0.88rem; color: var(--accent-cyan); margin-bottom: 14px; text-align: center; padding: 8px; background: rgba(0,240,255,0.08); border-radius: 8px; border: 1px solid var(--border-glow);"></div>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                        <button class="scenario-btn" onclick="startScenario('altitude_climb')">
+                            <span class="sc-icon">🏔️</span>
+                            <span class="sc-label">High Altitude Climb</span>
                         </button>
-                        <button class="pad-btn" style="background: linear-gradient(135deg, #3a0ca3, #4361ee); color: #fff; padding: 10px;" onmousedown="setKey('ShiftLeft', true)" onmouseup="setKey('ShiftLeft', false)" ontouchstart="setKey('ShiftLeft', true)" ontouchend="setKey('ShiftLeft', false)">
-                            <i class="fa-solid fa-chevron-down"></i> Throttle DOWN (Shift)
+                        <button class="scenario-btn" onclick="startScenario('wind_gust')">
+                            <span class="sc-icon">💨</span>
+                            <span class="sc-label">Wind Gust Stress Test</span>
+                        </button>
+                        <button class="scenario-btn" onclick="startScenario('max_payload')">
+                            <span class="sc-icon">📦</span>
+                            <span class="sc-label">Max Payload Test</span>
+                        </button>
+                        <button class="scenario-btn" onclick="startScenario('auto_land')">
+                            <span class="sc-icon">🛬</span>
+                            <span class="sc-label">Auto Landing</span>
                         </button>
                     </div>
-                </div>
-            </div>
+                    <p style="font-size: 0.75rem; color: var(--text-muted); margin-top: 14px; text-align: center; line-height: 1.5;">
+                        <i class="fa-solid fa-circle-info" style="color: var(--accent-cyan);"></i>
+                        Select a scenario to auto-configure drone parameters and start a timed simulation run.
+                    </p>
+                </div><!-- /pane-scenarios -->
 
-            <!-- Keybind Reference -->
-            <div class="glass-card">
-                <div class="card-header">
-                    <div class="card-title">
-                        <i class="fa-solid fa-keyboard"></i>
-                        <span>Keyboard Guide</span>
+                <!-- ===== Tab 3: MISSION ===== -->
+                <div class="tab-pane" id="pane-mission">
+                    <div class="telemetry-label" style="margin-bottom: 10px;">
+                        <i class="fa-solid fa-map-pin"></i> Add Waypoint
                     </div>
-                </div>
-                <div class="keybind-list">
-                    <div class="keybind-item"><span>Ascend (Throttle Up)</span> <span class="key-badge">Space</span></div>
-                    <div class="keybind-item"><span>Descend (Throttle Down)</span> <span class="key-badge">Shift</span></div>
-                    <div class="keybind-item"><span>Pitch Forward / Back</span> <span class="key-badge">W / S</span></div>
-                    <div class="keybind-item"><span>Roll Left / Right</span> <span class="key-badge">A / D</span></div>
-                    <div class="keybind-item"><span>Yaw (Rotate Left / Right)</span> <span class="key-badge">Q / E</span></div>
-                    <div class="keybind-item"><span>Auto-Hover Toggle</span> <span class="key-badge">H</span></div>
-                    <div class="keybind-item"><span>Reset Position</span> <span class="key-badge">R</span></div>
-                </div>
-            </div>
-
-            <!-- Live Terminal Output -->
-            <div class="glass-card">
-                <div class="card-header">
-                    <div class="card-title" style="font-size: 0.92rem;">
-                        <i class="fa-solid fa-terminal"></i>
-                        <span>Flight Console Log</span>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-bottom: 8px;">
+                        <div>
+                            <label style="font-size:0.7rem; color:var(--text-muted); display:block; margin-bottom:3px;">X</label>
+                            <input id="wpX" type="number" value="0" step="0.5" style="width:100%; background:#0a1120; border:1px solid var(--border-glow); color:#fff; border-radius:6px; padding:6px 8px; font-family:var(--font-mono); font-size:0.85rem;">
+                        </div>
+                        <div>
+                            <label style="font-size:0.7rem; color:var(--text-muted); display:block; margin-bottom:3px;">Y (Alt)</label>
+                            <input id="wpY" type="number" value="5" step="0.5" style="width:100%; background:#0a1120; border:1px solid var(--border-glow); color:#fff; border-radius:6px; padding:6px 8px; font-family:var(--font-mono); font-size:0.85rem;">
+                        </div>
+                        <div>
+                            <label style="font-size:0.7rem; color:var(--text-muted); display:block; margin-bottom:3px;">Z</label>
+                            <input id="wpZ" type="number" value="0" step="0.5" style="width:100%; background:#0a1120; border:1px solid var(--border-glow); color:#fff; border-radius:6px; padding:6px 8px; font-family:var(--font-mono); font-size:0.85rem;">
+                        </div>
                     </div>
-                </div>
-                <div id="output" class="terminal-box">
-                    <div class="terminal-line info"><span class="timestamp">[SYSTEM]</span> Flight Engine ready. Ready for takeoff!</div>
-                </div>
-            </div>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-bottom: 10px;">
+                        <button class="pad-btn" onclick="addWaypoint()" style="padding:9px 4px; border:1px solid var(--accent-cyan); font-size:0.78rem; color:var(--accent-cyan);">
+                            <i class="fa-solid fa-plus"></i> Add WP
+                        </button>
+                        <button class="pad-btn" onclick="sendWaypoints()" style="padding:9px 4px; border:1px solid var(--accent-green); font-size:0.78rem; color:var(--accent-green);">
+                            <i class="fa-solid fa-paper-plane"></i> Send
+                        </button>
+                        <button class="pad-btn" onclick="clearWaypoints()" style="padding:9px 4px; border:1px solid var(--accent-red); font-size:0.78rem; color:var(--accent-red);">
+                            <i class="fa-solid fa-trash"></i> Clear
+                        </button>
+                    </div>
+                    <div style="font-size:0.72rem; color:var(--text-muted); margin-bottom:5px;">Waypoint Queue:</div>
+                    <ol id="waypointList" style="margin:0; padding-left:18px; font-family:var(--font-mono); font-size:0.78rem; color:var(--accent-cyan); max-height:90px; overflow-y:auto; list-style-type:decimal;">
+                        <li class="wp-empty-msg" style="color:var(--text-muted); list-style:none; padding-left:0;">No waypoints added.</li>
+                    </ol>
 
-        </div>
+                    <!-- Download Log inside Mission tab -->
+                    <button onclick="window.open('/api/download-log', '_blank')" class="btn-download-log">
+                        <i class="fa-solid fa-download"></i> Download Flight Log (CSV)
+                    </button>
+                </div><!-- /pane-mission -->
+
+            </div><!-- /glass-card tabbed panel -->
+
+        </div><!-- /sidebar -->
 
     </div>
 
@@ -808,6 +997,14 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.min.js"></script>
 
     <script>
+        // ================= Sidebar Tab Switcher =================
+        function switchTab(tabName) {
+            ['controls', 'scenarios', 'mission'].forEach(t => {
+                document.getElementById('pane-' + t).classList.toggle('active', t === tabName);
+                document.getElementById('tab-' + t).classList.toggle('active', t === tabName);
+            });
+        }
+
         // ================= Web Audio API Engine Sound Synthesizer =================
         let audioCtx = null;
         let osc1 = null, osc2 = null, gainNode = null;
@@ -1293,15 +1490,22 @@
         const outputDiv = document.getElementById("output");
 
         function appendOutput(text, type = "normal") {
-            const line = document.createElement("div");
-            line.className = "terminal-line " + type;
-            const timeStr = new Date().toLocaleTimeString();
-            line.innerHTML = `<span class="timestamp">[${timeStr}]</span> ${text}`;
-            outputDiv.appendChild(line);
-            outputDiv.scrollTop = outputDiv.scrollHeight;
+            if (outputDiv) {
+                const line = document.createElement("div");
+                line.className = "terminal-line " + type;
+                const timeStr = new Date().toLocaleTimeString();
+                line.innerHTML = `<span class="timestamp">[${timeStr}]</span> ${text}`;
+                outputDiv.appendChild(line);
+                outputDiv.scrollTop = outputDiv.scrollHeight;
+            } else {
+                console.log(`[Flight] ${text}`);
+            }
         }
 
-        // Socket.IO Backend Connection
+        // Build propGroups array from rotorMeshes for telemetry-driven spin
+        const propGroups = rotorMeshes.map(r => r.group);
+
+        // ================= Socket.IO Backend Connection =================
         const socket = io();
         socket.on("connect", () => {
             appendOutput("Connected to telemetry backend server.", "info");
@@ -1309,6 +1513,104 @@
         socket.on("simulation_output", (data) => {
             appendOutput(data.data);
         });
+
+        // Live telemetry from backend simulation
+        socket.on("telemetry", (data) => {
+            // Update HUD values from live backend data
+            if (data.altitude !== undefined) {
+                document.getElementById("hudAlt").textContent = `${parseFloat(data.altitude).toFixed(1)} m`;
+                document.getElementById("dialAlt").innerHTML = `${parseFloat(data.altitude).toFixed(1)} <span>m</span>`;
+                document.getElementById("altBar").style.width = `${Math.min(100, (data.altitude / 30) * 100)}%`;
+            }
+            if (data.speed !== undefined) {
+                document.getElementById("hudSpeed").textContent = `${(parseFloat(data.speed) * 3.6).toFixed(1)} km/h`;
+                document.getElementById("dialSpeed").innerHTML = `${parseFloat(data.speed).toFixed(1)} <span>m/s</span>`;
+                document.getElementById("spdBar").style.width = `${Math.min(100, (data.speed / 15) * 100)}%`;
+            }
+            if (data.throttle !== undefined) {
+                const thrPct = Math.round(parseFloat(data.throttle) * 100);
+                document.getElementById("hudThr").textContent = `${thrPct}%`;
+                document.getElementById("dialThr").innerHTML = `${thrPct} <span>%</span>`;
+                document.getElementById("thrBar").style.width = `${thrPct}%`;
+                // RPM estimate from throttle
+                const rpmEst = Math.round(parseFloat(data.throttle) * 6500);
+                document.getElementById("dialRpm").innerHTML = `${rpmEst} <span>RPM</span>`;
+                document.getElementById("rpmBar").style.width = `${(rpmEst / 6500) * 100}%`;
+                document.getElementById("hudRpm").textContent = `${rpmEst} RPM`;
+            }
+            if (data.pitch !== undefined) document.getElementById("hudPitch").textContent = `${parseFloat(data.pitch).toFixed(1)}°`;
+            if (data.roll  !== undefined) document.getElementById("hudRoll").textContent  = `${parseFloat(data.roll).toFixed(1)}°`;
+            if (data.yaw   !== undefined) document.getElementById("hudYaw").textContent   = `${parseFloat(data.yaw).toFixed(0)}°`;
+            // Propeller angles from backend
+            if (data.prop_angles && data.prop_angles.length === 4) {
+                for (let i = 0; i < 4; i++) {
+                    propGroups[i].rotation.y = data.prop_angles[i];
+                }
+            }
+        });
+
+        // ================= Scenario Mode =================
+        function startScenario(name) {
+            socket.emit("start_scenario", { name });
+            appendOutput(`Scenario started: ${name}`, "info");
+            if (name === "altitude_climb") {
+                physics.targetThrottle = 1.0;
+                physics.hoverMode = false;
+                let countdown = 5;
+                const cdEl = document.getElementById("scenarioCountdown");
+                cdEl.style.display = "block";
+                cdEl.textContent = `🏔️ ALTITUDE CLIMB — T-${countdown}s`;
+                const timer = setInterval(() => {
+                    countdown--;
+                    if (countdown <= 0) {
+                        clearInterval(timer);
+                        cdEl.style.display = "none";
+                    } else {
+                        cdEl.textContent = `🏔️ ALTITUDE CLIMB — T-${countdown}s`;
+                    }
+                }, 1000);
+            } else if (name === "auto_land") {
+                autoLand();
+            }
+        }
+
+        // ================= Waypoint Planner =================
+        let waypointQueue = [];
+
+        function addWaypoint() {
+            const x = parseFloat(document.getElementById("wpX").value) || 0;
+            const y = parseFloat(document.getElementById("wpY").value) || 5;
+            const z = parseFloat(document.getElementById("wpZ").value) || 0;
+            waypointQueue.push([x, y, z]);
+            renderWaypointList();
+            appendOutput(`Waypoint added: (${x}, ${y}, ${z})`, "info");
+        }
+
+        function sendWaypoints() {
+            if (waypointQueue.length === 0) {
+                appendOutput("No waypoints to send.", "info");
+                return;
+            }
+            socket.emit("set_waypoints", { waypoints: waypointQueue });
+            appendOutput(`Mission sent — ${waypointQueue.length} waypoint(s) dispatched.`, "info");
+        }
+
+        function clearWaypoints() {
+            waypointQueue = [];
+            renderWaypointList();
+            appendOutput("Waypoint queue cleared.", "info");
+        }
+
+        function renderWaypointList() {
+            const list = document.getElementById("waypointList");
+            if (waypointQueue.length === 0) {
+                list.innerHTML = '<li class="wp-empty-msg" style="color:var(--text-muted); list-style:none; padding-left:0;">No waypoints added.</li>';
+            } else {
+                list.innerHTML = waypointQueue.map(([x, y, z]) =>
+                    `<li>(${x}, ${y}, ${z})</li>`
+                ).join("");
+            }
+        }
     </script>
 </body>
 </html>
