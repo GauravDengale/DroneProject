@@ -1,7 +1,13 @@
 import React from 'react';
-import { Plane, Settings, Zap, Download, Layers } from 'lucide-react';
+import { Plane, Settings, Zap, Download, Layers, Cloud, HardDrive } from 'lucide-react';
 
-export default function DroneForgeNavbar({ activeView, setActiveView, onExport, hasBuild }) {
+export default function DroneForgeNavbar({
+  activeView,
+  setActiveView,
+  onExport,
+  hasBuild,
+  backendOnline
+}) {
   return (
     <header style={{
       display: 'flex',
@@ -105,8 +111,31 @@ export default function DroneForgeNavbar({ activeView, setActiveView, onExport, 
         </button>
       </div>
 
-      {/* Top Right: Actions & Export */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+      {/* Top Right: Status, MuJoCo Deck & Persistence Manager */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        {/* Persistence Status Pill */}
+        <div
+          onClick={onExport}
+          title={backendOnline ? 'Connected to FastAPI (:8000) with SQLite' : 'Running in Offline LocalStorage Mode'}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '6px',
+            padding: '5px 12px',
+            borderRadius: '20px',
+            fontSize: '0.74rem',
+            fontWeight: 500,
+            cursor: 'pointer',
+            background: backendOnline ? 'rgba(16, 185, 129, 0.12)' : 'rgba(255, 255, 255, 0.04)',
+            border: backendOnline ? '1px solid rgba(16, 185, 129, 0.4)' : '1px solid #1e293b',
+            color: backendOnline ? '#34d399' : '#94a3b8',
+            transition: 'all 0.2s ease',
+          }}
+        >
+          {backendOnline ? <Cloud size={13} /> : <HardDrive size={13} />}
+          <span>{backendOnline ? 'FastAPI Sync Online' : 'Local Persistence'}</span>
+        </div>
+
         <button
           onClick={() => setActiveView(activeView === 'classic' ? 'builder' : 'classic')}
           title="Toggle MuJoCo Backend Bridge"
@@ -133,8 +162,8 @@ export default function DroneForgeNavbar({ activeView, setActiveView, onExport, 
           style={{
             display: 'inline-flex',
             alignItems: 'center',
-            gap: '8px',
-            padding: '7px 18px',
+            gap: '7px',
+            padding: '7px 16px',
             borderRadius: '8px',
             fontSize: '0.84rem',
             fontWeight: 600,
@@ -153,8 +182,8 @@ export default function DroneForgeNavbar({ activeView, setActiveView, onExport, 
             e.currentTarget.style.color = '#f1f5f9';
           }}
         >
-          <Download size={15} />
-          Export
+          <Download size={14} />
+          Save & Export
         </button>
       </div>
     </header>

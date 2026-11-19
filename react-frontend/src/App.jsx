@@ -1,17 +1,24 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import DroneForgeNavbar from './components/DroneForgeNavbar';
 import DroneForgeBuilder from './components/DroneForgeBuilder';
 import DroneForgeSimulator from './components/DroneForgeSimulator';
 import ClassicDashboard from './components/ClassicDashboard';
 import ExportModal from './components/ExportModal';
 import { COMPONENT_CATALOG } from './data/droneForgeData';
+import { getLocalCurrentBuild, setLocalCurrentBuild, checkBackendStatus } from './services/droneApi';
 
 export default function App() {
   const [activeView, setActiveView] = useState('builder'); // 'builder' | 'simulator' | 'classic'
   const [isExportOpen, setIsExportOpen] = useState(false);
+  const [backendOnline, setBackendOnline] = useState(false);
 
-  // Initial drone build matching Figure 7.5 of the Black Book report
+  // Initial drone build matching Figure 7.5 of the Black Book report, or restored from LocalStorage
   const [installedComponents, setInstalledComponents] = useState(() => {
+    const saved = getLocalCurrentBuild();
+    if (saved && Array.isArray(saved) && saved.length > 0) {
+      return saved;
+    }
+
     const frame = COMPONENT_CATALOG.frames[0]; // X-Frame 250 (120g)
     const motor = COMPONENT_CATALOG.motors[0]; // Motor 2212 (45g * 4 = 180g)
     const prop = COMPONENT_CATALOG.propellers[0]; // Propeller 5x4 (8g * 4 = 32g)
@@ -27,6 +34,29 @@ export default function App() {
     ];
   });
 
+  // Auto-save build state to LocalStorage
+  useEffect(() => {
+    if (installedComponents && installedComponents.length > 0) {
+      setLocalCurrentBuild(installedComponents);
+    }
+  }, [installedComponents]);
+
+  // Monitor FastAPI backend status
+  useEffect(() => {
+    let isMounted = true;
+    const verifyStatus = async () => {
+      const { online } = await checkBackendStatus();
+      if (isMounted) setBackendOnline(online);
+    };
+
+    verifyStatus();
+    const interval = setInterval(verifyStatus, 8000);
+    return () => {
+      isMounted = false;
+      clearInterval(interval);
+    };
+  }, []);
+
   return (
     <div style={{
       minHeight: '100vh',
@@ -36,12 +66,13 @@ export default function App() {
       color: '#f1f5f9',
       fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
     }}>
-      {/* Top Navigation Bar */}
+      {/* Top Navigation Bar with Live Persistence Indicator */}
       <DroneForgeNavbar
         activeView={activeView}
         setActiveView={setActiveView}
         onExport={() => setIsExportOpen(true)}
         hasBuild={installedComponents.length > 0}
+        backendOnline={backendOnline}
       />
 
       {/* Main View Router */}
@@ -67,11 +98,13 @@ export default function App() {
         )}
       </main>
 
-      {/* Export Specification Modal */}
+      {/* Design Persistence, Import/Export & Cloud Modal */}
       <ExportModal
         isOpen={isExportOpen}
         onClose={() => setIsExportOpen(false)}
         installedComponents={installedComponents}
+        setInstalledComponents={setInstalledComponents}
+        backendOnline={backendOnline}
         activeView={activeView}
       />
     </div>
