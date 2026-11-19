@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { socket } from '../services/socket';
 import { SIMULATION_TESTS, COMPONENT_CATALOG } from '../data/droneForgeData';
+import { buildDrone3DModel } from '../utils/droneMeshBuilder';
 import {
   Volume2,
   VolumeX,
@@ -294,78 +295,12 @@ export default function DroneForgeSimulator({
     }
 
     // Build 3D Drone Model from Builder components
-    const droneGroup = new THREE.Group();
-    simRef.current.rotors = [];
+    const { droneGroup, propMeshes } = buildDrone3DModel(installedComponents);
+    simRef.current.rotors = propMeshes;
 
-    // Main Center Chassis
-    const bodyGeo = new THREE.BoxGeometry(0.8, 0.25, 0.8);
-    const bodyMat = new THREE.MeshStandardMaterial({
-      color: 0x00f0ff,
-      metalness: 0.8,
-      roughness: 0.2,
-    });
-    const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
-    bodyMesh.castShadow = true;
-    droneGroup.add(bodyMesh);
-
-    // Central Canopy Dome
-    const domeGeo = new THREE.SphereGeometry(0.28, 16, 16, 0, Math.PI * 2, 0, Math.PI / 2);
-    const domeMat = new THREE.MeshStandardMaterial({
-      color: 0x00d2ff,
-      roughness: 0.1,
-      metalness: 0.9,
-    });
-    const dome = new THREE.Mesh(domeGeo, domeMat);
-    dome.position.y = 0.12;
-    droneGroup.add(dome);
-
-    // 4 Arms & Rotors
-    const armMat = new THREE.MeshStandardMaterial({ color: 0x070c18, metalness: 0.9 });
-    const motorMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, metalness: 0.95 });
-    const bladeMat = new THREE.MeshStandardMaterial({ color: 0x00f0ff, metalness: 0.4 });
-
-    const armOffsets = [
-      { x: 0.9, z: 0.9 },
-      { x: -0.9, z: 0.9 },
-      { x: 0.9, z: -0.9 },
-      { x: -0.9, z: -0.9 },
-    ];
-
-    armOffsets.forEach((pos, idx) => {
-      // Carbon Arm
-      const armGeo = new THREE.BoxGeometry(1.2, 0.08, 0.08);
-      const arm = new THREE.Mesh(armGeo, armMat);
-      arm.position.set(pos.x / 2, 0, pos.z / 2);
-      arm.lookAt(pos.x, 0, pos.z);
-      droneGroup.add(arm);
-
-      // Motor Canister
-      const motorGeo = new THREE.CylinderGeometry(0.18, 0.18, 0.22, 16);
-      const motor = new THREE.Mesh(motorGeo, motorMat);
-      motor.position.set(pos.x, 0.1, pos.z);
-      droneGroup.add(motor);
-
-      // Rotor Blades
-      const rotorGroup = new THREE.Group();
-      rotorGroup.position.set(pos.x, 0.22, pos.z);
-
-      const b1 = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.02, 0.12), bladeMat);
-      const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.02, 0.95), bladeMat);
-      rotorGroup.add(b1);
-      rotorGroup.add(b2);
-
-      droneGroup.add(rotorGroup);
-      simRef.current.rotors.push(rotorGroup);
-    });
-
-    // Landing Gear Skids
-    const skidMat = new THREE.MeshStandardMaterial({ color: 0x000000 });
-    const skidL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.35, 1.1), skidMat);
-    skidL.position.set(0.45, -0.15, 0);
-    const skidR = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.35, 1.1), skidMat);
-    skidR.position.set(-0.45, -0.15, 0);
-    droneGroup.add(skidL);
-    droneGroup.add(skidR);
+    // Calculate actual physical mass from builder components
+    const totalMassGrams = installedComponents.reduce((acc, c) => acc + (c.weight || 0), 0);
+    simRef.current.physics.mass = totalMassGrams > 0 ? totalMassGrams / 1000 : 1.2;
 
     droneGroup.position.set(0, 0.3, 0);
     scene.add(droneGroup);

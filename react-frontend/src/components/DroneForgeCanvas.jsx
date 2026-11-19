@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { Maximize2, Minimize2, RotateCcw, Grid, Palette } from 'lucide-react';
+import { buildDrone3DModel } from '../utils/droneMeshBuilder';
 
 export default function DroneForgeCanvas({
   installedComponents = [],
@@ -252,186 +253,13 @@ export default function DroneForgeCanvas({
     propMeshesRef.current = [];
 
     // If nothing installed, render nothing
-    if (installedComponents.length === 0) return;
+    if (!installedComponents || installedComponents.length === 0) return;
 
-    // 1. FRAME ASSEMBLY (Center Body + 4 Arms)
-    if (hasFrame) {
-      const isHFrame = frameComp?.id === 'frame-h450' || frameComp?.id === 'frame-lr500';
-      const armLength = frameComp?.id === 'frame-lr500' ? 2.4 : frameComp?.id === 'frame-r210' ? 1.6 : 2.0;
-
-      // Central plate / box (Teal/Dark Cyan matching Figure 7.2)
-      const bodyGeo = new THREE.BoxGeometry(1.2, 0.36, 1.2);
-      const bodyMat = new THREE.MeshStandardMaterial({
-        color: 0x008b8b, // Dark Cyan matching Figure 7.2
-        metalness: 0.6,
-        roughness: 0.3,
-      });
-      const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
-      bodyMesh.position.y = 0.36;
-      bodyMesh.castShadow = true;
-      bodyMesh.receiveShadow = true;
-      drone.add(bodyMesh);
-
-      // Arm Material
-      const armMat = new THREE.MeshStandardMaterial({
-        color: 0x007a7a,
-        metalness: 0.7,
-        roughness: 0.35,
-      });
-
-      // 4 Arms
-      const armAngles = isHFrame ? [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2] : [Math.PI / 4, (3 * Math.PI) / 4, (5 * Math.PI) / 4, (7 * Math.PI) / 4];
-
-      armAngles.forEach((angle, idx) => {
-        const armGeo = new THREE.BoxGeometry(armLength, 0.14, 0.18);
-        const armMesh = new THREE.Mesh(armGeo, armMat);
-
-        // Position & Rotate
-        const xOffset = (Math.cos(angle) * armLength) / 2;
-        const zOffset = (Math.sin(angle) * armLength) / 2;
-
-        armMesh.position.set(xOffset, 0.34, zOffset);
-        armMesh.rotation.y = -angle;
-        armMesh.castShadow = true;
-        drone.add(armMesh);
-
-        // Calculate Motor Mount position at the end of the arm
-        const mountX = Math.cos(angle) * armLength;
-        const mountZ = Math.sin(angle) * armLength;
-
-        // 2. MOTORS (if installed)
-        if (hasMotors) {
-          // Motor Canister (Red/Bronze metallic cylinder matching Figure 7.3)
-          const motorGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.48, 20);
-          const motorMat = new THREE.MeshStandardMaterial({
-            color: 0x8b1c1c, // Crimson red matching Figure 7.3
-            metalness: 0.8,
-            roughness: 0.25,
-          });
-          const motorMesh = new THREE.Mesh(motorGeo, motorMat);
-          motorMesh.position.set(mountX, 0.62, mountZ);
-          motorMesh.castShadow = true;
-          drone.add(motorMesh);
-
-          // Motor Shaft / Top Bell
-          const shaftGeo = new THREE.CylinderGeometry(0.12, 0.12, 0.2, 16);
-          const shaftMat = new THREE.MeshStandardMaterial({ color: 0x18181b, metalness: 0.9, roughness: 0.2 });
-          const shaftMesh = new THREE.Mesh(shaftGeo, shaftMat);
-          shaftMesh.position.set(mountX, 0.9, mountZ);
-          drone.add(shaftMesh);
-
-          // 3. PROPELLERS (if installed)
-          if (hasProps) {
-            // Propeller Blades (Vibrant Green matching Figure 7.4)
-            const propGroup = new THREE.Group();
-            propGroup.position.set(mountX, 0.98, mountZ);
-
-            const bladeMat = new THREE.MeshStandardMaterial({
-              color: 0x84cc16, // Lime green matching Figure 7.4
-              metalness: 0.3,
-              roughness: 0.3,
-            });
-
-            // Dual or Tri-blade
-            const bladeCount = propComp?.blades || 2;
-            const bladeLen = propComp?.id === 'prop-7x3' ? 1.8 : 1.4;
-
-            for (let b = 0; b < bladeCount; b++) {
-              const bAngle = (b * (Math.PI * 2)) / bladeCount;
-              const bladeGeo = new THREE.BoxGeometry(bladeLen, 0.03, 0.18);
-              const bladeMesh = new THREE.Mesh(bladeGeo, bladeMat);
-              bladeMesh.rotation.y = bAngle;
-              bladeMesh.castShadow = true;
-              propGroup.add(bladeMesh);
-            }
-
-            // Prop Nut
-            const nutGeo = new THREE.CylinderGeometry(0.08, 0.08, 0.08, 12);
-            const nutMat = new THREE.MeshStandardMaterial({ color: 0x000000, metalness: 0.8 });
-            const nutMesh = new THREE.Mesh(nutGeo, nutMat);
-            nutMesh.position.y = 0.04;
-            propGroup.add(nutMesh);
-
-            drone.add(propGroup);
-            propMeshesRef.current.push(propGroup);
-          }
-        }
-      });
-    }
-
-    // 4. BATTERY (Power Pack underneath chassis)
-    if (hasBattery) {
-      const batGeo = new THREE.BoxGeometry(0.85, 0.32, 0.55);
-      const batMat = new THREE.MeshStandardMaterial({
-        color: 0x1e293b,
-        metalness: 0.4,
-        roughness: 0.6,
-      });
-      const batMesh = new THREE.Mesh(batGeo, batMat);
-      batMesh.position.set(0, 0.08, 0);
-      batMesh.castShadow = true;
-      drone.add(batMesh);
-
-      // Yellow LiPo warning strap
-      const strapGeo = new THREE.BoxGeometry(0.2, 0.33, 0.57);
-      const strapMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.4 });
-      const strapMesh = new THREE.Mesh(strapGeo, strapMat);
-      strapMesh.position.set(0, 0.08, 0);
-      drone.add(strapMesh);
-    }
-
-    // 5. ELECTRONICS / FLIGHT CONTROLLER (Amber block matching Figure 7.5)
-    if (hasFC) {
-      const fcGeo = new THREE.BoxGeometry(0.58, 0.22, 0.58);
-      const fcMat = new THREE.MeshStandardMaterial({
-        color: 0xd97706, // Amber/Orange matching Figure 7.5
-        metalness: 0.5,
-        roughness: 0.3,
-      });
-      const fcMesh = new THREE.Mesh(fcGeo, fcMat);
-      fcMesh.position.set(0, 0.65, 0);
-      fcMesh.castShadow = true;
-      drone.add(fcMesh);
-
-      // Status LED dot
-      const ledGeo = new THREE.SphereGeometry(0.04, 8, 8);
-      const ledMat = new THREE.MeshBasicMaterial({ color: 0x10b981 });
-      const ledMesh = new THREE.Mesh(ledGeo, ledMat);
-      ledMesh.position.set(0.2, 0.77, 0.2);
-      drone.add(ledMesh);
-    }
-
-    // 6. CAMERA (Front-mounted)
-    if (hasCam) {
-      const camMount = new THREE.Group();
-      camMount.position.set(0, 0.42, 0.68);
-      camMount.rotation.x = -0.3; // 17 deg uptilt
-
-      const camBody = new THREE.Mesh(
-        new THREE.BoxGeometry(0.25, 0.22, 0.25),
-        new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.8, roughness: 0.3 })
-      );
-      const camLens = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.08, 0.08, 0.08, 16),
-        new THREE.MeshStandardMaterial({ color: 0x00f0ff, metalness: 0.9, roughness: 0.1 })
-      );
-      camLens.rotation.x = Math.PI / 2;
-      camLens.position.z = 0.14;
-
-      camMount.add(camBody);
-      camMount.add(camLens);
-      drone.add(camMount);
-    }
-
-    // 7. SENSORS (LiDAR top disc)
-    if (hasSensors) {
-      const lidarGeo = new THREE.CylinderGeometry(0.16, 0.16, 0.14, 16);
-      const lidarMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, metalness: 0.7 });
-      const lidarMesh = new THREE.Mesh(lidarGeo, lidarMat);
-      lidarMesh.position.set(0, hasFC ? 0.84 : 0.6, 0);
-      drone.add(lidarMesh);
-    }
-  }, [installedComponents, hasFrame, hasMotors, hasProps, hasBattery, hasFC, hasCam, hasSensors]);
+    // Build model from components
+    const { droneGroup: model, propMeshes } = buildDrone3DModel(installedComponents);
+    drone.add(model);
+    propMeshesRef.current = propMeshes;
+  }, [installedComponents]);
 
   // Reset Camera View
   const handleResetCamera = () => {
