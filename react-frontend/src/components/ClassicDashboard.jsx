@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { socket } from '../services/socket';
 import { Play, Square, Terminal, Cpu, CheckCircle } from 'lucide-react';
 
@@ -7,6 +7,11 @@ export default function ClassicDashboard() {
   const [logs, setLogs] = useState([
     '[SYSTEM] MuJoCo bridge deck loaded. Ready to launch physics engine.',
   ]);
+  const logEndRef = useRef(null);
+
+  useEffect(() => {
+    logEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [logs]);
 
   useEffect(() => {
     socket.on('simulation_status', (data) => {
@@ -137,6 +142,7 @@ export default function ClassicDashboard() {
             {logs.map((l, i) => (
               <div key={i}>{l}</div>
             ))}
+            <div ref={logEndRef} />
           </div>
         </div>
 

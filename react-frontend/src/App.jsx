@@ -1,14 +1,69 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Component } from 'react';
 import DroneForgeNavbar from './components/DroneForgeNavbar';
 import DroneForgeBuilder from './components/DroneForgeBuilder';
 import DroneForgeSimulator from './components/DroneForgeSimulator';
 import ClassicDashboard from './components/ClassicDashboard';
+import LandingPage from './components/LandingPage';
 import ExportModal from './components/ExportModal';
 import { COMPONENT_CATALOG } from './data/droneForgeData';
 import { getLocalCurrentBuild, setLocalCurrentBuild, checkBackendStatus } from './services/droneApi';
 
+class ErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, error: null };
+  }
+
+  static getDerivedStateFromError(error) {
+    return { hasError: true, error };
+  }
+
+  componentDidCatch(error, errorInfo) {
+    console.error('DroneForge ErrorBoundary caught an error:', error, errorInfo);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div style={{
+          padding: '40px',
+          textAlign: 'center',
+          color: '#f87171',
+          background: '#0b1120',
+          minHeight: '60vh',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: '16px',
+        }}>
+          <h2>Something went wrong in the 3D viewport.</h2>
+          <p style={{ color: '#94a3b8', maxWidth: '500px' }}>
+            {this.state.error?.message || 'A WebGL or rendering error occurred.'}
+          </p>
+          <button
+            onClick={() => window.location.reload()}
+            style={{
+              background: '#1ae5be',
+              color: '#070a12',
+              fontWeight: 700,
+              padding: '10px 20px',
+              borderRadius: '8px',
+              border: 'none',
+              cursor: 'pointer',
+            }}
+          >
+            Reload Interface
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export default function App() {
-  const [activeView, setActiveView] = useState('builder'); // 'builder' | 'simulator' | 'classic'
+  const [activeView, setActiveView] = useState('landing'); // 'landing' | 'builder' | 'simulator' | 'classic'
   const [isExportOpen, setIsExportOpen] = useState(false);
   const [backendOnline, setBackendOnline] = useState(false);
 
@@ -77,25 +132,31 @@ export default function App() {
 
       {/* Main View Router */}
       <main style={{ flex: 1, position: 'relative' }}>
-        {activeView === 'builder' && (
-          <DroneForgeBuilder
-            installedComponents={installedComponents}
-            setInstalledComponents={setInstalledComponents}
-            onProceedToSimulate={() => setActiveView('simulator')}
-          />
-        )}
+        <ErrorBoundary>
+          {activeView === 'landing' && (
+            <LandingPage setActiveView={setActiveView} />
+          )}
 
-        {activeView === 'simulator' && (
-          <DroneForgeSimulator
-            installedComponents={installedComponents}
-            setInstalledComponents={setInstalledComponents}
-            onBackToBuilder={() => setActiveView('builder')}
-          />
-        )}
+          {activeView === 'builder' && (
+            <DroneForgeBuilder
+              installedComponents={installedComponents}
+              setInstalledComponents={setInstalledComponents}
+              onProceedToSimulate={() => setActiveView('simulator')}
+            />
+          )}
 
-        {activeView === 'classic' && (
-          <ClassicDashboard />
-        )}
+          {activeView === 'simulator' && (
+            <DroneForgeSimulator
+              installedComponents={installedComponents}
+              setInstalledComponents={setInstalledComponents}
+              onBackToBuilder={() => setActiveView('builder')}
+            />
+          )}
+
+          {activeView === 'classic' && (
+            <ClassicDashboard />
+          )}
+        </ErrorBoundary>
       </main>
 
       {/* Design Persistence, Import/Export & Cloud Modal */}

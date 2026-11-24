@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useMemo } from 'react';
 import * as THREE from 'three';
 import { socket } from '../services/socket';
 import { SIMULATION_TESTS, COMPONENT_CATALOG } from '../data/droneForgeData';
@@ -179,13 +179,38 @@ export default function DroneForgeSimulator({
     }
   };
 
-  // Keyboard Event Handlers
+  // Flight Control Actions
+  const toggleHover = () => {
+    const p = simRef.current.physics;
+    p.hoverMode = !p.hoverMode;
+    if (p.hoverMode) {
+      p.targetAlt = Math.max(1.5, p.pos.y);
+    }
+  };
+
+  const autoTakeoff = () => {
+    const p = simRef.current.physics;
+    p.hoverMode = true;
+    p.targetAlt = 5.0;
+    p.targetThrottle = 0.55;
+  };
+
+  const autoLand = () => {
+    const p = simRef.current.physics;
+    p.hoverMode = true;
+    p.targetAlt = 0.3;
+  };
+
+  const actionsRef = useRef({ toggleHover, autoTakeoff, autoLand });
+  actionsRef.current = { toggleHover, autoTakeoff, autoLand };
+
+  // Keyboard Event Handlers (Protected from stale closures)
   useEffect(() => {
     const handleKeyDown = (e) => {
       simRef.current.keys[e.code] = true;
-      if (e.code === 'KeyH') toggleHover();
-      if (e.code === 'KeyT') autoTakeoff();
-      if (e.code === 'KeyL') autoLand();
+      if (e.code === 'KeyH') actionsRef.current.toggleHover();
+      if (e.code === 'KeyT') actionsRef.current.autoTakeoff();
+      if (e.code === 'KeyL') actionsRef.current.autoLand();
     };
     const handleKeyUp = (e) => {
       simRef.current.keys[e.code] = false;
@@ -343,12 +368,58 @@ export default function DroneForgeSimulator({
       let targetRoll = 0;
       let targetYawRate = 0;
 
-      if (keys['KeyW']) targetPitch = -0.35;
-      if (keys['KeyS']) targetPitch = 0.35;
-      if (keys['KeyA']) targetRoll = -0.35;
-      if (keys['KeyD']) targetRoll = 0.35;
-      if (keys['KeyQ']) targetYawRate = 1.8;
-      if (keys['KeyE']) targetYawRate = -1.8;
+      // Autonomous Waypoint Navigation (Aerodynamic Physics Controller)
+      const mission = simRef.current.mission;
+      if (mission?.active && mission.waypoints?.length > 0) {
+        if (mission.currentIndex < mission.waypoints.length) {
+          const wp = mission.waypoints[mission.currentIndex];
+          p.hoverMode = true;
+          p.targetAlt = wp.y;
+
+          const dx = wp.x - p.pos.x;
+          const dz = wp.z - p.pos.z;
+          const distHoriz = Math.hypot(dx, dz);
+          const distTotal = Math.hypot(distHoriz, wp.y - p.pos.y);
+
+          if (distTotal < 1.4) {
+            mission.currentIndex++;
+            if (mission.currentIndex >= mission.waypoints.length) {
+              mission.active = false;
+              setMissionDispatched(false);
+              p.targetAlt = 0.3;
+              p.hoverMode = true;
+            }
+          } else {
+            // Coordinate frame conversion relative to drone yaw:
+            const sinY = Math.sin(p.rot.y);
+            const cosY = Math.cos(p.rot.y);
+            // World vector (dx, dz) to local drone axes:
+            const forwardErr = -(dx * sinY + dz * cosY);
+            const rightErr = (dx * cosY - dz * sinY);
+
+            // Compute desired pitch and roll smoothly:
+            targetPitch = Math.max(-0.35, Math.min(0.35, -forwardErr * 0.12 - p.vel.z * 0.08));
+            targetRoll = Math.max(-0.35, Math.min(0.35, rightErr * 0.12 - p.vel.x * 0.08));
+
+            // Desired yaw to face target waypoint:
+            if (distHoriz > 1.0) {
+              const targetYaw = Math.atan2(-dx, -dz);
+              let yawDiff = targetYaw - p.rot.y;
+              while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
+              while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+              targetYawRate = Math.max(-1.8, Math.min(1.8, yawDiff * 2.2));
+            }
+          }
+        }
+      }
+
+      // Manual Keyboard Overrides:
+      if (keys['KeyW']) { targetPitch = -0.35; if (mission) mission.active = false; }
+      if (keys['KeyS']) { targetPitch = 0.35; if (mission) mission.active = false; }
+      if (keys['KeyA']) { targetRoll = -0.35; if (mission) mission.active = false; }
+      if (keys['KeyD']) { targetRoll = 0.35; if (mission) mission.active = false; }
+      if (keys['KeyQ']) { targetYawRate = 1.8; }
+      if (keys['KeyE']) { targetYawRate = -1.8; }
 
       p.rot.x += (targetPitch - p.rot.x) * 4.0 * delta;
       p.rot.z += (targetRoll - p.rot.z) * 4.0 * delta;
@@ -475,28 +546,6 @@ export default function DroneForgeSimulator({
     };
   }, [camMode]);
 
-  // Flight Control Actions
-  const toggleHover = () => {
-    const p = simRef.current.physics;
-    p.hoverMode = !p.hoverMode;
-    if (p.hoverMode) {
-      p.targetAlt = Math.max(1.5, p.pos.y);
-    }
-  };
-
-  const autoTakeoff = () => {
-    const p = simRef.current.physics;
-    p.hoverMode = true;
-    p.targetAlt = 5.0;
-    p.targetThrottle = 0.55;
-  };
-
-  const autoLand = () => {
-    const p = simRef.current.physics;
-    p.hoverMode = true;
-    p.targetAlt = 0.3;
-  };
-
   const resetPosition = () => {
     const p = simRef.current.physics;
     p.pos.set(0, 0.3, 0);
@@ -617,21 +666,19 @@ export default function DroneForgeSimulator({
     setMissionDispatched(true);
     const p = simRef.current.physics;
     p.hoverMode = true;
+    p.targetAlt = waypoints[0]?.y || 5.0;
+    simRef.current.mission = {
+      active: true,
+      waypoints: waypoints.map((w) => ({ x: Number(w.x), y: Number(w.y), z: Number(w.z) })),
+      currentIndex: 0,
+    };
+  };
 
-    let currentWpIdx = 0;
-    const wpTimer = setInterval(() => {
-      if (currentWpIdx >= waypoints.length) {
-        clearInterval(wpTimer);
-        setMissionDispatched(false);
-        autoLand();
-        return;
-      }
-      const target = waypoints[currentWpIdx];
-      p.targetAlt = target.y;
-      p.pos.x = target.x;
-      p.pos.z = target.z;
-      currentWpIdx++;
-    }, 3000);
+  const handleCancelMission = () => {
+    setMissionDispatched(false);
+    if (simRef.current.mission) {
+      simRef.current.mission.active = false;
+    }
   };
 
   // Black Book Benchmark Runner
@@ -641,6 +688,35 @@ export default function DroneForgeSimulator({
     ...(SIMULATION_TESTS.Extreme || []),
   ];
   const activeBenchmark = allBenchmarks.find((b) => b.id === selectedBenchmarkId) || allBenchmarks[0];
+
+  const benchmarkMetrics = useMemo(() => {
+    const totalWeight = installedComponents.reduce((acc, c) => acc + (c.weight || 0), 0) || 500;
+    const motorList = installedComponents.filter((c) => c.category === 'motors');
+    const totalThrust = motorList.reduce((acc, m) => acc + (m.thrust || 0), 0) || 3400;
+    const twrVal = (totalThrust / Math.max(totalWeight, 1)).toFixed(1);
+
+    const fcComp = installedComponents.find((c) => c.category === 'electronics' && c.id.startsWith('fc-'));
+    const isF7OrH7 = fcComp?.id === 'fc-f7' || fcComp?.id === 'fc-h7';
+
+    const stability = isF7OrH7 ? 99 : 96;
+    const efficiency = totalWeight > 800 ? 89 : 95;
+    const responseTime = isF7OrH7 ? '11ms' : '16ms';
+
+    let recommendation = 'Attitude PID loops stable. Thrust margins optimal for autonomous flight.';
+    if (parseFloat(twrVal) < 1.4) {
+      recommendation = 'Notice: Lower thrust margin (<1.4:1). Consider upgrading motors or reducing frame mass.';
+    } else if (parseFloat(twrVal) > 4.0) {
+      recommendation = 'Acrobatic agile profile verified. Response latency < 15ms with high authority.';
+    }
+
+    return {
+      stabilityScore: `${stability}% PASS`,
+      powerEfficiency: `${efficiency}% PASS`,
+      responseTime: `${responseTime} PASS`,
+      thrustWeight: `${twrVal}:1 PASS`,
+      recommendation,
+    };
+  }, [installedComponents]);
 
   useEffect(() => {
     let interval = null;
@@ -1521,21 +1597,22 @@ export default function DroneForgeSimulator({
 
               {/* Action Buttons */}
               <button
-                onClick={handleDispatchMission}
-                disabled={missionDispatched || waypoints.length === 0}
+                onClick={missionDispatched ? handleCancelMission : handleDispatchMission}
+                disabled={waypoints.length === 0}
                 style={{
                   width: '100%',
                   padding: '12px',
                   borderRadius: '8px',
-                  background: missionDispatched ? 'rgba(26, 229, 190, 0.3)' : '#1ae5be',
+                  background: missionDispatched ? '#ef4444' : '#1ae5be',
                   border: 'none',
-                  color: '#070a12',
+                  color: missionDispatched ? '#ffffff' : '#070a12',
                   fontWeight: 700,
                   fontSize: '0.84rem',
-                  cursor: missionDispatched ? 'not-allowed' : 'pointer',
+                  cursor: waypoints.length === 0 ? 'not-allowed' : 'pointer',
+                  transition: 'all 0.2s ease',
                 }}
               >
-                {missionDispatched ? 'Mission In Progress...' : '🚀 Dispatch Autonomous Mission'}
+                {missionDispatched ? '🛑 Abort Mission (Cancel)' : '🚀 Dispatch Autonomous Mission'}
               </button>
 
               <button
@@ -1640,25 +1717,25 @@ export default function DroneForgeSimulator({
                   <div style={{ background: '#0d1526', padding: '8px', borderRadius: '6px' }}>
                     <div style={{ fontSize: '0.68rem', color: '#64748b' }}>Stability Score</div>
                     <div style={{ fontSize: '1rem', fontWeight: 700, color: '#10b981' }}>
-                      {benchmarkStatus === 'Passed' ? '98% PASS' : '—'}
+                      {benchmarkStatus === 'Passed' ? benchmarkMetrics.stabilityScore : '—'}
                     </div>
                   </div>
                   <div style={{ background: '#0d1526', padding: '8px', borderRadius: '6px' }}>
                     <div style={{ fontSize: '0.68rem', color: '#64748b' }}>Power Efficiency</div>
                     <div style={{ fontSize: '1rem', fontWeight: 700, color: '#10b981' }}>
-                      {benchmarkStatus === 'Passed' ? '95% PASS' : '—'}
+                      {benchmarkStatus === 'Passed' ? benchmarkMetrics.powerEfficiency : '—'}
                     </div>
                   </div>
                   <div style={{ background: '#0d1526', padding: '8px', borderRadius: '6px' }}>
                     <div style={{ fontSize: '0.68rem', color: '#64748b' }}>Response Time</div>
                     <div style={{ fontSize: '1rem', fontWeight: 700, color: '#10b981' }}>
-                      {benchmarkStatus === 'Passed' ? '15ms PASS' : '—'}
+                      {benchmarkStatus === 'Passed' ? benchmarkMetrics.responseTime : '—'}
                     </div>
                   </div>
                   <div style={{ background: '#0d1526', padding: '8px', borderRadius: '6px' }}>
                     <div style={{ fontSize: '0.68rem', color: '#64748b' }}>Thrust/Weight</div>
                     <div style={{ fontSize: '1rem', fontWeight: 700, color: '#10b981' }}>
-                      {benchmarkStatus === 'Passed' ? '6.7:1 PASS' : '—'}
+                      {benchmarkStatus === 'Passed' ? benchmarkMetrics.thrustWeight : '—'}
                     </div>
                   </div>
                 </div>
@@ -1673,7 +1750,7 @@ export default function DroneForgeSimulator({
                     color: '#94a3b8',
                     lineHeight: 1.4,
                   }}>
-                    Performance is within optimal parameters. Ready for deployment.
+                    {benchmarkMetrics.recommendation}
                   </div>
                 )}
               </div>

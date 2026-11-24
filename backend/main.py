@@ -18,7 +18,15 @@ app = FastAPI(
 # Enable CORS for frontend Vite dev server (and any local/production origin)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        "http://localhost:5050",
+        "http://127.0.0.1:5050",
+    ],
+    allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -121,11 +129,11 @@ def delete_drone(design_id: int):
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
     cursor.execute("DELETE FROM designs WHERE id = ?", (design_id,))
+    deleted_count = cursor.rowcount
     conn.commit()
-    changes = conn.total_changes
     conn.close()
 
-    if changes == 0:
+    if deleted_count == 0:
         raise HTTPException(status_code=404, detail="Design not found")
 
     return {"status": "ok", "message": f"Design {design_id} deleted successfully"}

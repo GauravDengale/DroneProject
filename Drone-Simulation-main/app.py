@@ -9,7 +9,7 @@ import threading
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 app = Flask(__name__, template_folder=os.path.join(BASE_DIR, "templates"), static_folder=os.path.join(BASE_DIR, "static"))
-app.config['SECRET_KEY'] = "secret"
+app.config['SECRET_KEY'] = os.environ.get("SECRET_KEY", "droneforge-secret-bridge-key-2026")
 socketio = SocketIO(app, cors_allowed_origins="*")
 
 simulation_process = None
@@ -154,4 +154,4 @@ def handle_start_scenario(data):
     emit("simulation_output", {"data": f"[SCENARIO] Started scenario: {name}"})
 
 if __name__ == "__main__":
-    socketio.run(app, host="0.0.0.0", debug=True, port=5050, allow_unsafe_werkzeug=True)
+    socketio.run(app, host="0.0.0.0", debug=False, port=5050, allow_unsafe_werkzeug=True)

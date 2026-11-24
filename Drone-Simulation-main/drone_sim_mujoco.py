@@ -18,6 +18,10 @@ from PIL import Image
 # -------------------- Configuration --------------------
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 MODEL_PATH = os.path.join(BASE_DIR, "Models", "drone_costum.obj")
+if not os.path.exists(MODEL_PATH):
+    alt_model = os.path.join(BASE_DIR, "Models", "drone_custom.obj")
+    if os.path.exists(alt_model):
+        MODEL_PATH = alt_model
 
 DISPLAY = (1280, 800)
 FPS_TARGET = 60
@@ -162,6 +166,9 @@ class PIDController:
 
     def update(self, error, dt):
         self.integral += error * dt
+        # Anti-windup clamping on integral accumulation:
+        if self.limit:
+            self.integral = max(-self.limit, min(self.limit, self.integral))
         derivative = (error - self.prev_error) / max(dt, 1e-6)
         self.prev_error = error
         output = self.kp * error + self.ki * self.integral + self.kd * derivative
