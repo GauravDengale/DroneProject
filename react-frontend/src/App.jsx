@@ -3,7 +3,6 @@ import DroneForgeNavbar from './components/DroneForgeNavbar';
 import DroneForgeBuilder from './components/DroneForgeBuilder';
 import DroneForgeSimulator from './components/DroneForgeSimulator';
 import ClassicDashboard from './components/ClassicDashboard';
-import LandingPage from './components/LandingPage';
 import ExportModal from './components/ExportModal';
 import { COMPONENT_CATALOG } from './data/droneForgeData';
 import { getLocalCurrentBuild, setLocalCurrentBuild, checkBackendStatus } from './services/droneApi';
@@ -63,7 +62,7 @@ class ErrorBoundary extends Component {
 }
 
 export default function App() {
-  const [activeView, setActiveView] = useState('landing'); // 'landing' | 'builder' | 'simulator' | 'classic'
+  const [activeView, setActiveView] = useState('builder'); // 'builder' | 'simulator' | 'classic'
   const [isExportOpen, setIsExportOpen] = useState(false);
   const [backendOnline, setBackendOnline] = useState(false);
 
@@ -133,10 +132,6 @@ export default function App() {
       {/* Main View Router */}
       <main style={{ flex: 1, position: 'relative' }}>
         <ErrorBoundary>
-          {activeView === 'landing' && (
-            <LandingPage setActiveView={setActiveView} />
-          )}
-
           {activeView === 'builder' && (
             <DroneForgeBuilder
               installedComponents={installedComponents}

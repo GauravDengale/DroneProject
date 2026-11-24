@@ -1,5 +1,5 @@
 import React from 'react';
-import { Plane, Settings, Zap, Download, Layers, Cloud, HardDrive, Home } from 'lucide-react';
+import { Plane, Settings, Zap, Download, Layers, Cloud, HardDrive } from 'lucide-react';
 
 export default function DroneForgeNavbar({
   activeView,
@@ -21,11 +21,7 @@ export default function DroneForgeNavbar({
       zIndex: 100,
     }}>
       {/* Brand: Logo & Title */}
-      <div
-        onClick={() => setActiveView('landing')}
-        style={{ display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer' }}
-        title="Go to Project Overview"
-      >
+      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
         <div style={{
           width: '36px',
           height: '36px',
@@ -61,7 +57,7 @@ export default function DroneForgeNavbar({
         </div>
       </div>
 
-      {/* Center Segmented Pill Toggle: Home | Builder | Simulator */}
+      {/* Center Segmented Pill Toggle: Builder | Simulator */}
       <div style={{
         display: 'inline-flex',
         alignItems: 'center',
@@ -71,34 +67,12 @@ export default function DroneForgeNavbar({
         border: '1px solid #1e293b',
       }}>
         <button
-          onClick={() => setActiveView('landing')}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '8px',
-            padding: '7px 20px',
-            borderRadius: '24px',
-            fontSize: '0.86rem',
-            fontWeight: 600,
-            cursor: 'pointer',
-            transition: 'all 0.2s ease',
-            border: 'none',
-            background: activeView === 'landing' ? '#1ae5be' : 'transparent',
-            color: activeView === 'landing' ? '#070a12' : '#94a3b8',
-            boxShadow: activeView === 'landing' ? '0 0 14px rgba(26, 229, 190, 0.35)' : 'none',
-          }}
-        >
-          <Home size={15} />
-          Home
-        </button>
-
-        <button
           onClick={() => setActiveView('builder')}
           style={{
             display: 'inline-flex',
             alignItems: 'center',
             gap: '8px',
-            padding: '7px 20px',
+            padding: '7px 22px',
             borderRadius: '24px',
             fontSize: '0.86rem',
             fontWeight: 600,
@@ -120,7 +94,7 @@ export default function DroneForgeNavbar({
             display: 'inline-flex',
             alignItems: 'center',
             gap: '8px',
-            padding: '7px 20px',
+            padding: '7px 22px',
             borderRadius: '24px',
             fontSize: '0.86rem',
             fontWeight: 600,
