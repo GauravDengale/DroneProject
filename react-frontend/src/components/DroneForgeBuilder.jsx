@@ -165,9 +165,13 @@ export default function DroneForgeBuilder({
   const metrics = useMemo(() => {
     const totalWeight = installedComponents.reduce((acc, c) => acc + (c.weight || 0), 0);
 
-    // Motor Thrust
+    // Motor Thrust: Electric motors produce 0 thrust without battery voltage (0V power)
+    // and produce 0 aerodynamic lift without propellers.
     const motorList = installedComponents.filter((c) => c.category === 'motors');
-    const totalThrust = motorList.reduce((acc, m) => acc + (m.thrust || 0), 0);
+    const rawMotorThrust = motorList.reduce((acc, m) => acc + (m.thrust || 0), 0);
+    const hasBatteryPower = hasBattery && !!batteryComp;
+    const hasPropellers = hasProps && installedComponents.filter((c) => c.category === 'propellers').length >= 4;
+    const totalThrust = (hasBatteryPower && hasPropellers) ? rawMotorThrust : 0;
     const numMotors = Math.max(motorList.length, 1);
 
     // Thrust to weight ratio
@@ -255,24 +259,46 @@ export default function DroneForgeBuilder({
       }
     }
 
-    // Build Progress:
-    // Frame: 25%
-    // Motors: +25%
-    // Propellers: +25%
-    // Battery + FC: +25%
+    // 5 Essential Quadcopter Subsystems (each 20%):
+    // 1. Frame: Structural airframe
+    // 2. Motors: 4 brushless motors
+    // 3. Propellers: 4 aerodynamic rotors
+    // 4. Battery: DC chemical power source
+    // 5. Flight Controller: Avionics & closed-loop PID stabilization
     let progress = 0;
-    if (hasFrame) progress += 25;
-    if (hasMotors) progress += 25;
-    if (hasProps) progress += 25;
-    if (hasBattery || hasFC) progress += 25;
+    if (hasFrame) progress += 20;
+    if (hasMotors) progress += 20;
+    if (hasProps) progress += 20;
+    if (hasBattery) progress += 20;
+    if (hasFC) progress += 20;
+
+    let twrDisplay = 'N/A';
+    if (!hasBattery && totalWeight > 0) {
+      twrDisplay = '0.0:1 (No Battery)';
+    } else if (!hasProps && totalWeight > 0) {
+      twrDisplay = '0.0:1 (No Props)';
+    } else if (twr > 0) {
+      twrDisplay = `${twr.toFixed(1)}:1`;
+    }
+
+    let flightTimeDisplay = 'N/A';
+    if (!hasBattery && totalWeight > 0) {
+      flightTimeDisplay = '0 min (No Battery)';
+    } else if (!hasProps && totalWeight > 0) {
+      flightTimeDisplay = '0 min (No Props)';
+    } else if (flightTime > 0) {
+      flightTimeDisplay = `${flightTime} min`;
+    } else if (twr < 1.0 && totalWeight > 0) {
+      flightTimeDisplay = '0 min (Cannot Lift)';
+    }
 
     return {
       totalWeight,
       totalThrust,
       hoverWatts: hoverWatts > 0 ? `${Math.round(hoverWatts)}W` : 'N/A',
-      twr: twr > 0 ? `${twr.toFixed(1)}:1` : 'N/A',
+      twr: twrDisplay,
       maxSpeed: maxSpeed > 0 ? `${maxSpeed} km/h` : 'N/A',
-      flightTime: flightTime > 0 ? `${flightTime} min` : twr < 1.0 && totalWeight > 0 ? '0 min (Cannot Lift)' : 'N/A',
+      flightTime: flightTimeDisplay,
       progress,
       isComplete: progress === 100,
     };

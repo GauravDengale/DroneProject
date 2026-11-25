@@ -122,24 +122,18 @@ export default function DroneForgeSimulator({
     wpGroup: null,
   });
 
-  // Ensure default build if empty
-  useEffect(() => {
-    if (installedComponents.length === 0 && setInstalledComponents) {
-      const frame = COMPONENT_CATALOG.frames[0];
-      const motor = COMPONENT_CATALOG.motors[0];
-      const prop = COMPONENT_CATALOG.propellers[0];
-      const bat = COMPONENT_CATALOG.power[1];
-      const fc = COMPONENT_CATALOG.electronics[0];
-
-      setInstalledComponents([
-        { ...frame, instanceId: `frame-default` },
-        ...Array.from({ length: 4 }).map((_, i) => ({ ...motor, instanceId: `motor-${i}-default` })),
-        ...Array.from({ length: 4 }).map((_, i) => ({ ...prop, instanceId: `prop-${i}-default` })),
-        { ...bat, instanceId: `bat-default` },
-        { ...fc, instanceId: `fc-default` },
-      ]);
-    }
-  }, [installedComponents, setInstalledComponents]);
+  // Physical Hardware Readiness Analysis (Strict First-Principles Validation)
+  const frameItem = installedComponents.find((c) => c.category === 'frames');
+  const hasFrame = !!frameItem;
+  const motorList = installedComponents.filter((c) => c.category === 'motors');
+  const numMotors = motorList.length;
+  const propList = installedComponents.filter((c) => c.category === 'propellers');
+  const numProps = propList.length;
+  const batteryItem = installedComponents.find((c) => c.category === 'power');
+  const hasBattery = !!batteryItem;
+  const fcItem = installedComponents.find((c) => c.category === 'electronics' && (c.id?.startsWith('fc-') || c.name?.toLowerCase().includes('flight controller')));
+  const hasFC = !!fcItem;
+  const isFlightReady = hasFrame && numMotors >= 4 && numProps >= 4 && hasBattery && hasFC;
 
   // Audio Synthesizer Controls
   const toggleAudio = () => {
@@ -185,6 +179,18 @@ export default function DroneForgeSimulator({
   // Flight Control Actions
   const toggleHover = () => {
     const p = simRef.current.physics;
+    if (!hasBattery) {
+      alert("⚠️ Cannot Hover: No Battery Installed (0V Power). Electric motors cannot produce thrust without power.");
+      return;
+    }
+    if (!hasFC) {
+      alert("⚠️ Cannot Hover: Auto-Hover requires a Flight Controller (PID Gyro closed loop).");
+      return;
+    }
+    if (numProps < 4 || numMotors < 4) {
+      alert("⚠️ Cannot Hover: Multirotor requires 4 Motors and 4 Propellers for balanced flight.");
+      return;
+    }
     p.hoverMode = !p.hoverMode;
     if (p.hoverMode) {
       p.targetAlt = Math.max(1.5, p.pos.y);
@@ -193,6 +199,18 @@ export default function DroneForgeSimulator({
 
   const autoTakeoff = () => {
     const p = simRef.current.physics;
+    if (!hasBattery) {
+      alert("⚠️ Cannot Takeoff: No Battery Installed (0V Power). Electric circuit is open.");
+      return;
+    }
+    if (!hasFC) {
+      alert("⚠️ Cannot Takeoff: No Flight Controller Installed. PID attitude stabilization is required.");
+      return;
+    }
+    if (numProps < 4 || numMotors < 4) {
+      alert("⚠️ Cannot Takeoff: Incomplete propulsion hardware (4 Motors & 4 Propellers required).");
+      return;
+    }
     p.hoverMode = true;
     p.targetAlt = 5.0;
     p.targetThrottle = 0.55;
@@ -200,6 +218,11 @@ export default function DroneForgeSimulator({
 
   const autoLand = () => {
     const p = simRef.current.physics;
+    if (!hasBattery || !hasFC) {
+      p.hoverMode = false;
+      p.targetThrottle = 0;
+      return;
+    }
     p.hoverMode = true;
     p.targetAlt = 0.3;
   };
@@ -455,22 +478,23 @@ export default function DroneForgeSimulator({
     simRef.current.physics.mass = totalMassGrams > 0 ? totalMassGrams / 1000 : 1.2;
 
     // Calculate actual physical maximum thrust (Newtons) directly from installed motors
-    const motorList = installedComponents.filter((c) => c.category === 'motors');
+    // CRITICAL FIRST-PRINCIPLES LAW:
+    // Without a battery (0V power), electric motors cannot draw current (I = 0A, P = 0W).
+    // Without propellers, motors spinning bare shafts in air produce 0 aerodynamic thrust.
     const totalMotorThrustGrams = motorList.reduce((acc, m) => acc + (m.thrust || 0), 0);
-    simRef.current.physics.maxThrust = totalMotorThrustGrams > 0 ? (totalMotorThrustGrams / 1000) * 9.81 : 33.35;
+    const canProduceThrust = hasBattery && numProps > 0 && numMotors > 0;
+    simRef.current.physics.maxThrust = canProduceThrust ? (totalMotorThrustGrams / 1000) * 9.81 : 0.0;
 
     // Calculate dynamic aerodynamic drag from frame geometry
-    const frameItem = installedComponents.find((c) => c.category === 'frames');
     const frameSizeM = (frameItem?.size ? parseFloat(frameItem.size) : 250) / 1000;
     const refArea = 0.10 * Math.pow(frameSizeM, 2) + 0.012; // frontal m^2
     simRef.current.physics.linearDrag = 0.5 * 1.225 * 1.15 * refArea * 4.5;
 
     // Motor KV and Battery Voltage for physical RPM calculations
-    const motorItem = installedComponents.find((c) => c.category === 'motors');
-    const batteryItem = installedComponents.find((c) => c.category === 'power');
+    const motorItem = motorList[0];
     const kv = motorItem?.kv || 1400;
-    const nominalVoltage = batteryItem?.voltage || 14.8;
-    const maxPhysicalRPM = Math.round(kv * nominalVoltage * 0.85);
+    const nominalVoltage = hasBattery ? (batteryItem?.voltage || 14.8) : 0.0;
+    const maxPhysicalRPM = hasBattery ? Math.round(kv * nominalVoltage * 0.85) : 0;
 
     droneGroup.position.set(0, 0.3, 0);
     scene.add(droneGroup);
@@ -492,24 +516,41 @@ export default function DroneForgeSimulator({
       const keys = simRef.current.keys;
       const totalMass = p.mass + p.extraMass;
 
-      // Handle Manual Flight Inputs
+      // Handle Manual Flight Inputs (Enforce physical power prerequisites)
       if (keys['Space']) {
-        p.targetThrottle = Math.min(1.0, p.targetThrottle + 0.8 * delta);
-        p.hoverMode = false;
+        if (hasBattery && numProps > 0 && numMotors > 0) {
+          p.targetThrottle = Math.min(1.0, p.targetThrottle + 0.8 * delta);
+          p.hoverMode = false;
+        } else {
+          p.targetThrottle = 0;
+          p.throttle = 0;
+        }
       } else if (keys['ShiftLeft'] || keys['ShiftRight']) {
         p.targetThrottle = Math.max(0.0, p.targetThrottle - 0.8 * delta);
         p.hoverMode = false;
       }
 
-      // Smooth throttle response
-      p.throttle += (p.targetThrottle - p.throttle) * 6.0 * delta;
+      // If no battery or no propulsion, throttle is locked to 0
+      if (!hasBattery || numProps === 0 || numMotors === 0) {
+        p.throttle = 0;
+        p.targetThrottle = 0;
+        p.hoverMode = false;
+      } else {
+        // Smooth throttle response
+        p.throttle += (p.targetThrottle - p.throttle) * 6.0 * delta;
+      }
 
       // Auto-Hover Controller (Closed-Loop Equilibrium PID)
+      // Strictly disabled if no FC or no battery or incomplete propulsion
       if (p.hoverMode) {
-        const altErr = p.targetAlt - p.pos.y;
-        const eqThrottle = (totalMass * 9.81) / Math.max(p.maxThrust, 1.0);
-        const hoverThrottle = Math.min(Math.max(eqThrottle + altErr * 0.30 - p.vel.y * 0.35, 0.0), 1.0);
-        p.targetThrottle = hoverThrottle;
+        if (!hasFC || !hasBattery || numProps < 4 || numMotors < 4) {
+          p.hoverMode = false;
+        } else {
+          const altErr = p.targetAlt - p.pos.y;
+          const eqThrottle = (totalMass * 9.81) / Math.max(p.maxThrust, 1.0);
+          const hoverThrottle = Math.min(Math.max(eqThrottle + altErr * 0.30 - p.vel.y * 0.35, 0.0), 1.0);
+          p.targetThrottle = hoverThrottle;
+        }
       }
 
       // Attitude & Steering Controls
@@ -569,6 +610,13 @@ export default function DroneForgeSimulator({
       if (keys['KeyD']) { targetRoll = 0.35; if (mission) mission.active = false; }
       if (keys['KeyQ']) { targetYawRate = 1.8; }
       if (keys['KeyE']) { targetYawRate = -1.8; }
+
+      // Destabilize attitude if user throttles up without a Flight Controller (lack of Gyro closed-loop PID)
+      if (!hasFC && p.throttle > 0.05) {
+        targetPitch += (Math.random() - 0.5) * 1.5;
+        targetRoll += (Math.random() - 0.5) * 1.5;
+        targetYawRate += (Math.random() - 0.5) * 2.0;
+      }
 
       p.rot.x += (targetPitch - p.rot.x) * 4.0 * delta;
       p.rot.z += (targetRoll - p.rot.z) * 4.0 * delta;
@@ -644,10 +692,14 @@ export default function DroneForgeSimulator({
 
       // Engine Sound Synth Modulation based on actual Motor RPM harmonics
       if (simRef.current.audioCtx && simRef.current.osc1) {
-        const baseFreq = Math.max(60, 60 + (rpm / 60) * 2.5); // fundamental blade pass frequency
-        simRef.current.osc1.frequency.setValueAtTime(baseFreq, simRef.current.audioCtx.currentTime);
-        simRef.current.osc2.frequency.setValueAtTime(baseFreq * 2, simRef.current.audioCtx.currentTime);
-        simRef.current.gainNode.gain.setValueAtTime(0.02 + p.throttle * 0.08, simRef.current.audioCtx.currentTime);
+        if (!hasBattery || rpm <= 10) {
+          simRef.current.gainNode.gain.setValueAtTime(0.0, simRef.current.audioCtx.currentTime);
+        } else {
+          const baseFreq = Math.max(60, 60 + (rpm / 60) * 2.5); // fundamental blade pass frequency
+          simRef.current.osc1.frequency.setValueAtTime(baseFreq, simRef.current.audioCtx.currentTime);
+          simRef.current.osc2.frequency.setValueAtTime(baseFreq * 2, simRef.current.audioCtx.currentTime);
+          simRef.current.gainNode.gain.setValueAtTime(0.02 + p.throttle * 0.08, simRef.current.audioCtx.currentTime);
+        }
       }
 
       // Camera Positioning Modes
@@ -680,7 +732,11 @@ export default function DroneForgeSimulator({
         const isAirborne = p.pos.y > 0.35;
 
         let flightMode = 'GROUND IDLE';
-        if (p.hoverMode) flightMode = 'AUTO-HOVER ACTIVE';
+        if (!hasBattery) flightMode = 'UNPOWERED (NO BATTERY - 0V)';
+        else if (numProps === 0) flightMode = 'NO PROPELLERS (ZERO LIFT)';
+        else if (numMotors < 4 || numProps < 4) flightMode = 'INCOMPLETE PROPULSION (< 4 ROTORS)';
+        else if (!hasFC) flightMode = 'NO FLIGHT CONTROLLER (UNSTABILIZED)';
+        else if (p.hoverMode) flightMode = 'AUTO-HOVER ACTIVE';
         else if (isAirborne) flightMode = 'AIRBORNE FLIGHT';
 
         setHud({
@@ -723,7 +779,7 @@ export default function DroneForgeSimulator({
       }
       renderer.dispose();
     };
-  }, [camMode]);
+  }, [camMode, installedComponents]);
 
   const resetPosition = () => {
     if (scenarioTimerRef.current) {
@@ -739,7 +795,7 @@ export default function DroneForgeSimulator({
     p.hoverMode = false;
     p.extraMass = 0;
     p.wind.set(0, 0, 0);
-    p.maxThrust = 36.0;
+    p.maxThrust = (hasBattery && numProps > 0 && numMotors > 0) ? p.maxThrust : 0.0;
     setScenarioInfo({ active: false, title: '', countdown: 0, windText: '0.0 km/h', payloadText: '0.0 kg', pidStatus: 'NOMINAL STABLE' });
   };
 
@@ -748,6 +804,42 @@ export default function DroneForgeSimulator({
     if (scenarioTimerRef.current) {
       clearInterval(scenarioTimerRef.current);
       scenarioTimerRef.current = null;
+    }
+
+    if (!hasBattery) {
+      setScenarioInfo({
+        active: true,
+        title: '❌ SCENARIO ABORTED: Circuit Open',
+        countdown: 0,
+        windText: '0.0 km/h',
+        payloadText: '0.0 kg',
+        pidStatus: 'CRITICAL: No Battery Installed (0V). Motors cannot generate thrust.',
+      });
+      return;
+    }
+
+    if (!hasFC) {
+      setScenarioInfo({
+        active: true,
+        title: '❌ SCENARIO ABORTED: Avionics Offline',
+        countdown: 0,
+        windText: '0.0 km/h',
+        payloadText: '0.0 kg',
+        pidStatus: 'CRITICAL: No Flight Controller. Closed-loop PID & stabilization offline.',
+      });
+      return;
+    }
+
+    if (numProps < 4 || numMotors < 4) {
+      setScenarioInfo({
+        active: true,
+        title: '❌ SCENARIO ABORTED: Incomplete Propulsion',
+        countdown: 0,
+        windText: '0.0 km/h',
+        payloadText: '0.0 kg',
+        pidStatus: 'CRITICAL: Multirotor requires 4 Motors and 4 Propellers for lift.',
+      });
+      return;
     }
 
     const p = simRef.current.physics;
@@ -929,6 +1021,18 @@ export default function DroneForgeSimulator({
 
   const handleDispatchMission = () => {
     if (waypoints.length === 0) return;
+    if (!hasBattery) {
+      alert("⚠️ Cannot Dispatch Mission: No Battery Installed (0V Power). Electric circuit is open.");
+      return;
+    }
+    if (!hasFC) {
+      alert("⚠️ Cannot Dispatch Mission: Autonomous navigation requires a Flight Controller (PID Gyro & GPS loop).");
+      return;
+    }
+    if (numProps < 4 || numMotors < 4) {
+      alert("⚠️ Cannot Dispatch Mission: Multirotor requires 4 Motors and 4 Propellers for lift.");
+      return;
+    }
     setMissionDispatched(true);
     const p = simRef.current.physics;
     p.hoverMode = true;
@@ -1070,8 +1174,10 @@ export default function DroneForgeSimulator({
     let interval = null;
     if (isBenchmarkRunning) {
       const p = simRef.current.physics;
-      p.hoverMode = true;
-      p.targetAlt = 2.5;
+      if (hasBattery && hasFC && numProps >= 4 && numMotors >= 4) {
+        p.hoverMode = true;
+        p.targetAlt = 2.5;
+      }
 
       interval = setInterval(() => {
         setBenchmarkProgress((prev) => {
@@ -1087,7 +1193,7 @@ export default function DroneForgeSimulator({
     return () => {
       if (interval) clearInterval(interval);
     };
-  }, [isBenchmarkRunning, benchmarkMetrics.passed]);
+  }, [isBenchmarkRunning, benchmarkMetrics.passed, hasBattery, hasFC, numProps, numMotors]);
 
   const handleRunBenchmark = () => {
     setBenchmarkProgress(0);
@@ -1240,10 +1346,49 @@ export default function DroneForgeSimulator({
             </div>
           </div>
 
+          {/* Hardware & Avionics Critical Warning Banner */}
+          {!isFlightReady && (
+            <div style={{
+              position: 'absolute',
+              top: '64px',
+              left: '50%',
+              transform: 'translateX(-50%)',
+              zIndex: 30,
+              background: 'rgba(239, 68, 68, 0.92)',
+              backdropFilter: 'blur(8px)',
+              border: '1px solid #fca5a5',
+              color: '#ffffff',
+              padding: '8px 20px',
+              borderRadius: '8px',
+              boxShadow: '0 4px 20px rgba(239, 68, 68, 0.45)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '10px',
+              fontSize: '0.80rem',
+              fontWeight: 700,
+              letterSpacing: '0.3px',
+              maxWidth: '90%',
+              pointerEvents: 'auto',
+            }}>
+              <AlertTriangle size={18} style={{ color: '#fff', flexShrink: 0 }} />
+              <span>
+                {!hasBattery
+                  ? 'CRITICAL ALERT: No Battery Installed (0V). Electric circuit is open — motors cannot produce thrust.'
+                  : !hasFC
+                  ? 'AVIONICS ALERT: No Flight Controller Installed. Closed-loop PID gyro & auto-hover offline.'
+                  : numProps < 4
+                  ? 'AERODYNAMIC ALERT: Missing Propellers. Motors spinning bare shafts generate zero aerodynamic lift.'
+                  : numMotors < 4
+                  ? 'PROPULSION ALERT: Multirotor requires 4 Motors and 4 Propellers for balanced flight.'
+                  : 'AIRFRAME ALERT: Missing Frame. Return to Builder to select a frame.'}
+              </span>
+            </div>
+          )}
+
           {/* Cockpit HUD Overlays */}
           <div style={{
             position: 'absolute',
-            top: '70px',
+            top: !isFlightReady ? '114px' : '70px',
             left: '20px',
             right: '20px',
             display: 'flex',
@@ -1251,6 +1396,7 @@ export default function DroneForgeSimulator({
             alignItems: 'flex-start',
             pointerEvents: 'none',
             zIndex: 10,
+            transition: 'top 0.2s ease',
           }}>
             {/* Left HUD Panel */}
             <div style={{
@@ -1285,13 +1431,23 @@ export default function DroneForgeSimulator({
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
               {/* Flight Mode Pill Badge */}
               <div style={{
-                background: hud.flightMode === 'AUTO-HOVER ACTIVE'
+                background: hud.flightMode?.includes('NO BATTERY') || hud.flightMode?.includes('NO PROPELLERS') || hud.flightMode?.includes('INCOMPLETE') || hud.flightMode?.includes('NO FLIGHT')
+                  ? 'rgba(239, 68, 68, 0.25)'
+                  : hud.flightMode === 'AUTO-HOVER ACTIVE'
                   ? 'linear-gradient(135deg, rgba(0, 240, 255, 0.25), rgba(16, 185, 129, 0.25))'
                   : hud.flightMode === 'AIRBORNE FLIGHT'
                   ? 'rgba(0, 240, 255, 0.2)'
                   : 'rgba(255, 255, 255, 0.06)',
-                border: hud.flightMode === 'AUTO-HOVER ACTIVE' ? '1px solid #10b981' : '1px solid #1e293b',
-                color: hud.flightMode === 'AUTO-HOVER ACTIVE' ? '#10b981' : '#94a3b8',
+                border: hud.flightMode?.includes('NO BATTERY') || hud.flightMode?.includes('NO PROPELLERS') || hud.flightMode?.includes('INCOMPLETE') || hud.flightMode?.includes('NO FLIGHT')
+                  ? '1px solid #ef4444'
+                  : hud.flightMode === 'AUTO-HOVER ACTIVE'
+                  ? '1px solid #10b981'
+                  : '1px solid #1e293b',
+                color: hud.flightMode?.includes('NO BATTERY') || hud.flightMode?.includes('NO PROPELLERS') || hud.flightMode?.includes('INCOMPLETE') || hud.flightMode?.includes('NO FLIGHT')
+                  ? '#f87171'
+                  : hud.flightMode === 'AUTO-HOVER ACTIVE'
+                  ? '#10b981'
+                  : '#94a3b8',
                 padding: '6px 18px',
                 borderRadius: '20px',
                 fontWeight: 700,
@@ -1307,8 +1463,16 @@ export default function DroneForgeSimulator({
                   width: '8px',
                   height: '8px',
                   borderRadius: '50%',
-                  background: hud.flightMode === 'AUTO-HOVER ACTIVE' ? '#10b981' : '#64748b',
-                  boxShadow: hud.flightMode === 'AUTO-HOVER ACTIVE' ? '0 0 8px #10b981' : 'none',
+                  background: hud.flightMode?.includes('NO BATTERY') || hud.flightMode?.includes('NO PROPELLERS') || hud.flightMode?.includes('INCOMPLETE') || hud.flightMode?.includes('NO FLIGHT')
+                    ? '#ef4444'
+                    : hud.flightMode === 'AUTO-HOVER ACTIVE'
+                    ? '#10b981'
+                    : '#64748b',
+                  boxShadow: hud.flightMode?.includes('NO BATTERY') || hud.flightMode?.includes('NO PROPELLERS') || hud.flightMode?.includes('INCOMPLETE') || hud.flightMode?.includes('NO FLIGHT')
+                    ? '0 0 8px #ef4444'
+                    : hud.flightMode === 'AUTO-HOVER ACTIVE'
+                    ? '0 0 8px #10b981'
+                    : 'none',
                 }} />
                 <span>{hud.flightMode}</span>
               </div>
