@@ -82,9 +82,11 @@ export default function DroneForgeSimulator({
 
   // Black Book Benchmark Tests State
   const [selectedBenchmarkId, setSelectedBenchmarkId] = useState('test-hover');
+  const [benchmarkCategory, setBenchmarkCategory] = useState('All');
   const [isBenchmarkRunning, setIsBenchmarkRunning] = useState(false);
   const [benchmarkProgress, setBenchmarkProgress] = useState(0);
-  const [benchmarkStatus, setBenchmarkStatus] = useState('Ready'); // 'Ready' | 'Running' | 'Passed'
+  const [benchmarkStatus, setBenchmarkStatus] = useState('Ready'); // 'Ready' | 'Running' | 'Passed' | 'Failed'
+  const scenarioTimerRef = useRef(null);
 
   // Mutable Simulation State Ref
   const simRef = useRef({
@@ -696,11 +698,19 @@ export default function DroneForgeSimulator({
       if (simRef.current.audioCtx) {
         try { simRef.current.audioCtx.close(); } catch (e) {}
       }
+      if (scenarioTimerRef.current) {
+        clearInterval(scenarioTimerRef.current);
+        scenarioTimerRef.current = null;
+      }
       renderer.dispose();
     };
   }, [camMode]);
 
   const resetPosition = () => {
+    if (scenarioTimerRef.current) {
+      clearInterval(scenarioTimerRef.current);
+      scenarioTimerRef.current = null;
+    }
     const p = simRef.current.physics;
     p.pos.set(0, 0.3, 0);
     p.vel.set(0, 0, 0);
@@ -710,85 +720,155 @@ export default function DroneForgeSimulator({
     p.hoverMode = false;
     p.extraMass = 0;
     p.wind.set(0, 0, 0);
+    p.maxThrust = 36.0;
     setScenarioInfo({ active: false, title: '', countdown: 0, windText: '0.0 km/h', payloadText: '0.0 kg', pidStatus: 'NOMINAL STABLE' });
   };
 
-  // Scenario Triggers
+  // Scenario Triggers with Real Physics Checks & Non-Overlapping Intervals
   const startScenario = (type) => {
+    if (scenarioTimerRef.current) {
+      clearInterval(scenarioTimerRef.current);
+      scenarioTimerRef.current = null;
+    }
+
     const p = simRef.current.physics;
+    const totalMass = p.mass + p.extraMass;
+    const currentTWR = p.maxThrust / Math.max(totalMass * 9.81, 0.1);
 
     if (type === 'climb') {
+      const canClimb = currentTWR >= 1.2;
       p.hoverMode = false;
-      p.targetThrottle = 1.0;
+      p.targetThrottle = canClimb ? 1.0 : 0.6;
       setScenarioInfo({
         active: true,
         title: '🏔️ High Altitude Climb (Target: 25m)',
         countdown: 6,
         windText: '0.0 km/h',
-        payloadText: '0.0 kg',
-        pidStatus: 'CLIMBING (100% THRUST)',
+        payloadText: `${p.extraMass.toFixed(1)} kg`,
+        pidStatus: canClimb ? 'CLIMBING (100% THRUST)' : '⚠️ LOW THRUST: Climb rate sluggish (TWR < 1.2:1)',
       });
       let cd = 6;
-      const t = setInterval(() => {
+      scenarioTimerRef.current = setInterval(() => {
         cd--;
         if (cd <= 0) {
-          clearInterval(t);
+          clearInterval(scenarioTimerRef.current);
+          scenarioTimerRef.current = null;
           p.hoverMode = true;
-          p.targetAlt = 25.0;
-          setScenarioInfo((prev) => ({ ...prev, active: false, pidStatus: 'ALTITUDE REACHED & HOLD' }));
+          p.targetAlt = canClimb ? 25.0 : Math.max(5.0, p.pos.y);
+          setScenarioInfo((prev) => ({
+            ...prev,
+            active: false,
+            pidStatus: canClimb ? '✓ ALTITUDE REACHED & HOLD' : '⚠️ CEILING LIMIT: Climb rate stalled',
+          }));
         } else {
           setScenarioInfo((prev) => ({ ...prev, countdown: cd }));
         }
       }, 1000);
     } else if (type === 'payload') {
       p.extraMass = 1.5;
+      const effectiveMass = p.mass + 1.5;
+      const payloadTWR = p.maxThrust / (effectiveMass * 9.81);
+      const canLift = payloadTWR >= 1.05;
+
       p.hoverMode = true;
-      p.targetAlt = Math.max(2.5, p.pos.y);
+      p.targetAlt = canLift ? Math.max(2.5, p.pos.y) : 0.3;
+
       setScenarioInfo({
         active: true,
         title: '📦 Heavy Payload Load Test (+1.5 kg)',
         countdown: 8,
         windText: '0.0 km/h',
         payloadText: '1.5 kg (Payload Attached)',
-        pidStatus: 'COMPENSATING HIGHER TORQUE',
+        pidStatus: canLift
+          ? `✓ LIFT VERIFIED: Holding altitude (TWR: ${payloadTWR.toFixed(2)}:1)`
+          : `🚨 OVERLOAD FAILURE: Mass (${effectiveMass.toFixed(2)}kg) exceeds motor lift! Drone sinking.`,
       });
+
+      let cd = 8;
+      scenarioTimerRef.current = setInterval(() => {
+        cd--;
+        if (cd <= 0) {
+          clearInterval(scenarioTimerRef.current);
+          scenarioTimerRef.current = null;
+          p.extraMass = 0.0;
+          p.targetAlt = Math.max(2.0, p.pos.y);
+          setScenarioInfo((prev) => ({
+            ...prev,
+            active: false,
+            payloadText: '0.0 kg (Cargo Released)',
+            pidStatus: canLift ? '✓ TEST COMPLETE: Payload handled safely' : '⚠️ TEST FAILED: Overweight cargo detached',
+          }));
+        } else {
+          setScenarioInfo((prev) => ({ ...prev, countdown: cd }));
+        }
+      }, 1000);
     } else if (type === 'wind') {
+      const canHoldWind = currentTWR >= 1.5;
       p.wind.set(12.0, 0, 8.0);
       p.hoverMode = true;
       p.targetAlt = Math.max(3.0, p.pos.y);
+
       setScenarioInfo({
         active: true,
         title: '💨 Wind Shear Turbulence (15 m/s)',
         countdown: 10,
         windText: '54.0 km/h (Crosswind)',
-        payloadText: '0.0 kg',
-        pidStatus: 'PID ATTITUDE CORRECTION ACTIVE',
+        payloadText: `${p.extraMass.toFixed(1)} kg`,
+        pidStatus: canHoldWind
+          ? '✓ PID ATTITUDE CORRECTION ACTIVE: Holding position in shear'
+          : '⚠️ DRIFT WARNING: Crosswind force exceeds lateral authority! Drone drifting.',
       });
+
       let cd = 10;
-      const t = setInterval(() => {
+      scenarioTimerRef.current = setInterval(() => {
         cd--;
         if (cd <= 0) {
-          clearInterval(t);
+          clearInterval(scenarioTimerRef.current);
+          scenarioTimerRef.current = null;
           p.wind.set(0, 0, 0);
-          setScenarioInfo((prev) => ({ ...prev, active: false, windText: '0.0 km/h (Calm)', pidStatus: 'RECOVERED STABLE' }));
+          setScenarioInfo((prev) => ({
+            ...prev,
+            active: false,
+            windText: '0.0 km/h (Calm)',
+            pidStatus: canHoldWind ? '✓ RECOVERED STABLE' : '⚠️ WIND CLEARED: Re-centering position',
+          }));
         } else {
           setScenarioInfo((prev) => ({ ...prev, countdown: cd }));
         }
       }, 1000);
     } else if (type === 'motor_fail') {
-      p.maxThrust = 26.0;
+      const baseThrust = p.maxThrust;
+      p.maxThrust = baseThrust * 0.72; // Loss of 1 motor
+      const degradedTWR = p.maxThrust / (totalMass * 9.81);
+      const canSurvive = degradedTWR >= 1.0;
+
       setScenarioInfo({
         active: true,
         title: '⚠️ Motor Failure Emergency (ESC Desync)',
         countdown: 8,
         windText: '0.0 km/h',
-        payloadText: '0.0 kg',
-        pidStatus: 'EMERGENCY TRIM APPLIED',
+        payloadText: `${p.extraMass.toFixed(1)} kg`,
+        pidStatus: canSurvive
+          ? '⚠️ 3-ROTOR EMERGENCY TRIM: Failsafe holding altitude'
+          : '🚨 CRITICAL STALL: Remaining 3-motor thrust cannot support drone weight!',
       });
-      setTimeout(() => {
-        p.maxThrust = 36.0;
-        setScenarioInfo((prev) => ({ ...prev, active: false, pidStatus: 'SYSTEM RESTORED' }));
-      }, 8000);
+
+      let cd = 8;
+      scenarioTimerRef.current = setInterval(() => {
+        cd--;
+        if (cd <= 0) {
+          clearInterval(scenarioTimerRef.current);
+          scenarioTimerRef.current = null;
+          p.maxThrust = baseThrust;
+          setScenarioInfo((prev) => ({
+            ...prev,
+            active: false,
+            pidStatus: canSurvive ? '✓ RECOVERY VERIFIED: System restored' : '⚠️ ESC RESET: Re-arming motors',
+          }));
+        } else {
+          setScenarioInfo((prev) => ({ ...prev, countdown: cd }));
+        }
+      }, 1000);
     } else if (type === 'rtl') {
       p.hoverMode = true;
       p.targetAlt = 6.0;
@@ -797,13 +877,26 @@ export default function DroneForgeSimulator({
         title: '🏠 Failsafe Return-to-Launch (RTL)',
         countdown: 8,
         windText: '0.0 km/h',
-        payloadText: '0.0 kg',
+        payloadText: `${p.extraMass.toFixed(1)} kg`,
         pidStatus: 'NAVIGATING TO HOME HELIPAD',
       });
-      setTimeout(() => {
-        p.pos.set(0, 4.0, 0);
-        autoLand();
-      }, 4000);
+
+      let cd = 8;
+      scenarioTimerRef.current = setInterval(() => {
+        cd--;
+        if (cd === 4) {
+          p.pos.set(0, 4.0, 0);
+          autoLand();
+          setScenarioInfo((prev) => ({ ...prev, pidStatus: 'OVER HOME PAD: DESCENT & TOUCHDOWN' }));
+        }
+        if (cd <= 0) {
+          clearInterval(scenarioTimerRef.current);
+          scenarioTimerRef.current = null;
+          setScenarioInfo((prev) => ({ ...prev, active: false, pidStatus: '✓ TOUCHDOWN: Safely Landed on Home Pad' }));
+        } else {
+          setScenarioInfo((prev) => ({ ...prev, countdown: cd }));
+        }
+      }, 1000);
     }
   };
 
@@ -836,41 +929,94 @@ export default function DroneForgeSimulator({
   };
 
   // Black Book Benchmark Runner
-  const allBenchmarks = [
+  const allBenchmarks = useMemo(() => [
     ...(SIMULATION_TESTS.Basic || []),
     ...(SIMULATION_TESTS.Advanced || []),
     ...(SIMULATION_TESTS.Extreme || []),
-  ];
-  const activeBenchmark = allBenchmarks.find((b) => b.id === selectedBenchmarkId) || allBenchmarks[0];
+  ], []);
+
+  const filteredBenchmarks = useMemo(() => {
+    if (benchmarkCategory === 'All') return allBenchmarks;
+    return allBenchmarks.filter((b) => b.category === benchmarkCategory);
+  }, [allBenchmarks, benchmarkCategory]);
+
+  const activeBenchmark = useMemo(() => {
+    return allBenchmarks.find((b) => b.id === selectedBenchmarkId) || allBenchmarks[0];
+  }, [allBenchmarks, selectedBenchmarkId]);
 
   const benchmarkMetrics = useMemo(() => {
     const totalWeight = installedComponents.reduce((acc, c) => acc + (c.weight || 0), 0) || 500;
     const motorList = installedComponents.filter((c) => c.category === 'motors');
     const totalThrust = motorList.reduce((acc, m) => acc + (m.thrust || 0), 0) || 3400;
-    const twrVal = (totalThrust / Math.max(totalWeight, 1)).toFixed(1);
+    const twr = totalThrust / Math.max(totalWeight, 1);
+    const twrVal = twr.toFixed(1);
 
+    const hasFrame = installedComponents.some((c) => c.category === 'frames');
+    const hasMotors = motorList.length >= 4;
+    const hasProps = installedComponents.filter((c) => c.category === 'propellers').length >= 4;
+    const hasBattery = installedComponents.some((c) => c.category === 'power');
     const fcComp = installedComponents.find((c) => c.category === 'electronics' && c.id.startsWith('fc-'));
     const isF7OrH7 = fcComp?.id === 'fc-f7' || fcComp?.id === 'fc-h7';
 
-    const stability = isF7OrH7 ? 99 : 96;
-    const efficiency = totalWeight > 800 ? 89 : 95;
-    const responseTime = isF7OrH7 ? '11ms' : '16ms';
+    const isComplete = hasFrame && hasMotors && hasProps && hasBattery && !!fcComp;
 
-    let recommendation = 'Attitude PID loops stable. Thrust margins optimal for autonomous flight.';
-    if (parseFloat(twrVal) < 1.4) {
-      recommendation = 'Notice: Lower thrust margin (<1.4:1). Consider upgrading motors or reducing frame mass.';
-    } else if (parseFloat(twrVal) > 4.0) {
-      recommendation = 'Acrobatic agile profile verified. Response latency < 15ms with high authority.';
+    let passed = false;
+    let failureReasons = [];
+
+    if (!isComplete) {
+      failureReasons.push('Incomplete assembly: Missing essential components (Frame, 4 Motors, 4 Props, Battery, or FC).');
+    }
+
+    const testId = selectedBenchmarkId;
+
+    if (testId === 'test-hover') {
+      if (twr < 1.2) failureReasons.push(`Thrust-to-weight (${twrVal}:1) is too low for stable auto-hover. Minimum 1.2:1 required.`);
+      if (!fcComp) failureReasons.push('Missing Flight Controller for closed-loop attitude stabilization.');
+      passed = isComplete && twr >= 1.2 && !!fcComp;
+    } else if (testId === 'test-ascent') {
+      if (twr < 1.5) failureReasons.push(`Thrust-to-weight (${twrVal}:1) is insufficient for vertical climb. Minimum 1.5:1 required.`);
+      passed = isComplete && twr >= 1.5;
+    } else if (testId === 'test-yaw') {
+      if (twr < 1.3) failureReasons.push(`Insufficient motor authority (${twrVal}:1 TWR) for crisp yaw response.`);
+      passed = isComplete && twr >= 1.3 && hasMotors;
+    } else if (testId === 'test-wind') {
+      if (twr < 1.8) failureReasons.push(`Low thrust margin (${twrVal}:1 TWR). Wind shear exceeds attitude recovery limits. Minimum 1.8:1 required.`);
+      passed = isComplete && twr >= 1.8;
+    } else if (testId === 'test-speed') {
+      if (twr < 2.2) failureReasons.push(`TWR (${twrVal}:1) cannot overcome high-speed aerodynamic drag to reach target dash velocity.`);
+      passed = isComplete && twr >= 2.2;
+    } else if (testId === 'test-flip') {
+      if (twr < 3.0) failureReasons.push(`Acrobatic flip requires high burst authority (TWR >= 3.0:1). Current: ${twrVal}:1.`);
+      passed = isComplete && twr >= 3.0;
+    } else {
+      passed = isComplete && twr >= 1.4;
+    }
+
+    const stability = !isComplete ? 0 : twr < 1.0 ? 15 : isF7OrH7 ? 99 : 96;
+    const efficiency = !isComplete ? 0 : totalWeight > 800 ? 88 : 95;
+    const responseTime = !fcComp ? 'N/A' : isF7OrH7 ? '11ms' : '16ms';
+
+    let recommendation = '';
+    if (passed) {
+      if (twr > 3.5) {
+        recommendation = '✓ Acrobatic authority verified. Response latency < 15ms with high agile headroom.';
+      } else {
+        recommendation = '✓ Attitude PID loops stable. Thrust margins optimal for autonomous flight.';
+      }
+    } else {
+      recommendation = `✗ TEST FAILED: ${failureReasons.join(' ')}`;
     }
 
     return {
-      stabilityScore: `${stability}% PASS`,
-      powerEfficiency: `${efficiency}% PASS`,
-      responseTime: `${responseTime} PASS`,
-      thrustWeight: `${twrVal}:1 PASS`,
+      passed,
+      stabilityScore: `${stability}% ${passed ? 'PASS' : 'FAIL'}`,
+      powerEfficiency: `${efficiency}% ${passed ? 'PASS' : 'FAIL'}`,
+      responseTime: `${responseTime} ${passed ? 'PASS' : 'FAIL'}`,
+      thrustWeight: `${twrVal}:1 ${twr >= 1.4 ? 'PASS' : 'FAIL'}`,
       recommendation,
+      failureReasons,
     };
-  }, [installedComponents]);
+  }, [installedComponents, selectedBenchmarkId]);
 
   useEffect(() => {
     let interval = null;
@@ -883,7 +1029,7 @@ export default function DroneForgeSimulator({
         setBenchmarkProgress((prev) => {
           if (prev >= 100) {
             setIsBenchmarkRunning(false);
-            setBenchmarkStatus('Passed');
+            setBenchmarkStatus(benchmarkMetrics.passed ? 'Passed' : 'Failed');
             return 100;
           }
           return prev + 2;
@@ -893,7 +1039,7 @@ export default function DroneForgeSimulator({
     return () => {
       if (interval) clearInterval(interval);
     };
-  }, [isBenchmarkRunning]);
+  }, [isBenchmarkRunning, benchmarkMetrics.passed]);
 
   const handleRunBenchmark = () => {
     setBenchmarkProgress(0);
@@ -1697,17 +1843,45 @@ export default function DroneForgeSimulator({
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               {scenarioInfo.active && (
                 <div style={{
-                  background: 'rgba(0, 240, 255, 0.1)',
-                  border: '1px solid #00f0ff',
+                  background: scenarioInfo.pidStatus.includes('OVERLOAD') || scenarioInfo.pidStatus.includes('CRITICAL') || scenarioInfo.pidStatus.includes('DRIFT') || scenarioInfo.pidStatus.includes('FAILED')
+                    ? 'rgba(239, 68, 68, 0.12)'
+                    : 'rgba(0, 240, 255, 0.1)',
+                  border: scenarioInfo.pidStatus.includes('OVERLOAD') || scenarioInfo.pidStatus.includes('CRITICAL') || scenarioInfo.pidStatus.includes('DRIFT') || scenarioInfo.pidStatus.includes('FAILED')
+                    ? '1px solid #ef4444'
+                    : '1px solid #00f0ff',
                   borderRadius: '10px',
                   padding: '12px',
                   fontSize: '0.78rem',
                 }}>
-                  <div style={{ fontWeight: 700, color: '#00f0ff', marginBottom: '4px' }}>
-                    {scenarioInfo.title}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                    <span style={{ fontWeight: 700, color: '#f1f5f9', fontSize: '0.84rem' }}>{scenarioInfo.title}</span>
+                    <span style={{
+                      fontSize: '0.72rem',
+                      fontFamily: 'monospace',
+                      fontWeight: 700,
+                      color: '#f59e0b',
+                      background: 'rgba(245, 158, 11, 0.15)',
+                      border: '1px solid rgba(245, 158, 11, 0.3)',
+                      padding: '2px 8px',
+                      borderRadius: '12px',
+                    }}>
+                      {scenarioInfo.countdown}s remaining
+                    </span>
                   </div>
-                  <div style={{ color: '#94a3b8' }}>Status: {scenarioInfo.pidStatus}</div>
-                  <div style={{ color: '#94a3b8' }}>Wind: {scenarioInfo.windText}</div>
+                  <div style={{
+                    color: scenarioInfo.pidStatus.includes('OVERLOAD') || scenarioInfo.pidStatus.includes('CRITICAL') || scenarioInfo.pidStatus.includes('FAILED')
+                      ? '#ef4444'
+                      : scenarioInfo.pidStatus.includes('DRIFT') || scenarioInfo.pidStatus.includes('WARNING')
+                      ? '#f59e0b'
+                      : '#10b981',
+                    fontWeight: 600,
+                    marginBottom: '4px',
+                  }}>
+                    Status: {scenarioInfo.pidStatus}
+                  </div>
+                  <div style={{ color: '#94a3b8', fontSize: '0.72rem' }}>
+                    Wind: {scenarioInfo.windText} | Extra Cargo: {scenarioInfo.payloadText}
+                  </div>
                 </div>
               )}
 
@@ -1897,15 +2071,43 @@ export default function DroneForgeSimulator({
 
           {/* ================= TAB 4: BENCHMARKS (BLACK BOOK) ================= */}
           {activeTab === 'benchmarks' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div style={{ fontSize: '0.74rem', color: '#94a3b8' }}>
                 University Black Book automated aerodynamic benchmarks and validation scorecard.
               </div>
 
+              {/* Category Filter Pills (All, Basic, Advanced, Extreme) */}
+              <div style={{ display: 'flex', gap: '6px', background: '#070a14', padding: '4px', borderRadius: '8px', border: '1px solid #1a253a' }}>
+                {['All', 'Basic', 'Advanced', 'Extreme'].map((cat) => {
+                  const isAct = benchmarkCategory === cat;
+                  return (
+                    <button
+                      key={cat}
+                      onClick={() => setBenchmarkCategory(cat)}
+                      style={{
+                        flex: 1,
+                        padding: '5px 0',
+                        fontSize: '0.72rem',
+                        fontWeight: 600,
+                        borderRadius: '6px',
+                        border: 'none',
+                        cursor: 'pointer',
+                        transition: 'all 0.15s ease',
+                        background: isAct ? '#1ae5be' : 'transparent',
+                        color: isAct ? '#070a12' : '#94a3b8',
+                      }}
+                    >
+                      {cat}
+                    </button>
+                  );
+                })}
+              </div>
+
               {/* Benchmark Cards List */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                {allBenchmarks.slice(0, 3).map((bench) => {
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '220px', overflowY: 'auto' }}>
+                {filteredBenchmarks.map((bench) => {
                   const isSel = selectedBenchmarkId === bench.id;
+                  const catColor = bench.category === 'Extreme' ? '#ef4444' : bench.category === 'Advanced' ? '#a855f7' : '#00f0ff';
                   return (
                     <div
                       key={bench.id}
@@ -1915,22 +2117,35 @@ export default function DroneForgeSimulator({
                         setBenchmarkProgress(0);
                       }}
                       style={{
-                        padding: '12px 14px',
-                        borderRadius: '10px',
+                        padding: '10px 12px',
+                        borderRadius: '8px',
                         background: isSel ? 'rgba(26, 229, 190, 0.08)' : '#0d1526',
                         border: isSel ? '1px solid #1ae5be' : '1px solid #1a253a',
                         cursor: 'pointer',
+                        transition: 'all 0.15s ease',
                       }}
                     >
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span style={{ fontSize: '0.84rem', fontWeight: 600, color: '#f1f5f9' }}>
-                          {bench.name}
-                        </span>
-                        <span style={{ fontSize: '0.7rem', color: '#64748b', fontFamily: 'monospace' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <span style={{ fontSize: '0.82rem', fontWeight: 600, color: '#f1f5f9' }}>
+                            {bench.name}
+                          </span>
+                          <span style={{
+                            fontSize: '0.62rem',
+                            padding: '1px 5px',
+                            borderRadius: '4px',
+                            background: 'rgba(255,255,255,0.06)',
+                            color: catColor,
+                            fontWeight: 600,
+                          }}>
+                            {bench.category}
+                          </span>
+                        </div>
+                        <span style={{ fontSize: '0.68rem', color: '#94a3b8', fontFamily: 'monospace' }}>
                           {bench.duration}
                         </span>
                       </div>
-                      <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '2px' }}>
+                      <div style={{ fontSize: '0.7rem', color: '#94a3b8', marginTop: '2px' }}>
                         {bench.description}
                       </div>
                     </div>
@@ -1944,72 +2159,103 @@ export default function DroneForgeSimulator({
                 disabled={isBenchmarkRunning}
                 style={{
                   width: '100%',
-                  padding: '12px',
+                  padding: '11px',
                   borderRadius: '8px',
                   background: isBenchmarkRunning ? 'rgba(26, 229, 190, 0.3)' : '#1ae5be',
                   border: 'none',
                   color: '#070a12',
                   fontWeight: 700,
-                  fontSize: '0.86rem',
+                  fontSize: '0.84rem',
                   cursor: isBenchmarkRunning ? 'not-allowed' : 'pointer',
+                  transition: 'background 0.2s ease',
                 }}
               >
-                {isBenchmarkRunning ? `Executing (${benchmarkProgress}%)...` : 'Run Selected Test'}
+                {isBenchmarkRunning ? `Executing (${benchmarkProgress}%)...` : `Run ${activeBenchmark?.name || 'Selected Test'}`}
               </button>
 
               {/* Status & Results Card */}
               <div style={{
                 background: '#070a14',
-                border: '1px solid #1a253a',
+                border: benchmarkStatus === 'Passed'
+                  ? '1px solid rgba(16, 185, 129, 0.5)'
+                  : benchmarkStatus === 'Failed'
+                  ? '1px solid rgba(239, 68, 68, 0.5)'
+                  : '1px solid #1a253a',
                 borderRadius: '10px',
                 padding: '14px',
+                transition: 'border 0.2s ease',
               }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                   <span style={{ fontSize: '0.76rem', color: '#94a3b8' }}>Status</span>
                   <span style={{
-                    fontSize: '0.72rem',
+                    fontSize: '0.76rem',
                     fontWeight: 700,
-                    color: benchmarkStatus === 'Passed' ? '#10b981' : '#f59e0b',
+                    letterSpacing: '0.5px',
+                    color: benchmarkStatus === 'Passed' ? '#10b981' : benchmarkStatus === 'Failed' ? '#ef4444' : '#f59e0b',
+                    padding: '2px 8px',
+                    borderRadius: '4px',
+                    background: benchmarkStatus === 'Passed'
+                      ? 'rgba(16, 185, 129, 0.12)'
+                      : benchmarkStatus === 'Failed'
+                      ? 'rgba(239, 68, 68, 0.12)'
+                      : 'rgba(245, 158, 11, 0.12)',
                   }}>
-                    {benchmarkStatus}
+                    {benchmarkStatus.toUpperCase()}
                   </span>
                 </div>
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginTop: '10px' }}>
                   <div style={{ background: '#0d1526', padding: '8px', borderRadius: '6px' }}>
                     <div style={{ fontSize: '0.68rem', color: '#94a3b8' }}>Stability Score</div>
-                    <div style={{ fontSize: '1rem', fontWeight: 700, color: '#10b981' }}>
-                      {benchmarkStatus === 'Passed' ? benchmarkMetrics.stabilityScore : '—'}
+                    <div style={{
+                      fontSize: '0.92rem',
+                      fontWeight: 700,
+                      color: benchmarkMetrics.stabilityScore.includes('FAIL') ? '#ef4444' : '#10b981',
+                    }}>
+                      {benchmarkStatus === 'Passed' || benchmarkStatus === 'Failed' ? benchmarkMetrics.stabilityScore : '—'}
                     </div>
                   </div>
                   <div style={{ background: '#0d1526', padding: '8px', borderRadius: '6px' }}>
                     <div style={{ fontSize: '0.68rem', color: '#94a3b8' }}>Power Efficiency</div>
-                    <div style={{ fontSize: '1rem', fontWeight: 700, color: '#10b981' }}>
-                      {benchmarkStatus === 'Passed' ? benchmarkMetrics.powerEfficiency : '—'}
+                    <div style={{
+                      fontSize: '0.92rem',
+                      fontWeight: 700,
+                      color: benchmarkMetrics.powerEfficiency.includes('FAIL') ? '#ef4444' : '#10b981',
+                    }}>
+                      {benchmarkStatus === 'Passed' || benchmarkStatus === 'Failed' ? benchmarkMetrics.powerEfficiency : '—'}
                     </div>
                   </div>
                   <div style={{ background: '#0d1526', padding: '8px', borderRadius: '6px' }}>
                     <div style={{ fontSize: '0.68rem', color: '#94a3b8' }}>Response Time</div>
-                    <div style={{ fontSize: '1rem', fontWeight: 700, color: '#10b981' }}>
-                      {benchmarkStatus === 'Passed' ? benchmarkMetrics.responseTime : '—'}
+                    <div style={{
+                      fontSize: '0.92rem',
+                      fontWeight: 700,
+                      color: benchmarkMetrics.responseTime.includes('FAIL') ? '#ef4444' : '#10b981',
+                    }}>
+                      {benchmarkStatus === 'Passed' || benchmarkStatus === 'Failed' ? benchmarkMetrics.responseTime : '—'}
                     </div>
                   </div>
                   <div style={{ background: '#0d1526', padding: '8px', borderRadius: '6px' }}>
                     <div style={{ fontSize: '0.68rem', color: '#94a3b8' }}>Thrust/Weight</div>
-                    <div style={{ fontSize: '1rem', fontWeight: 700, color: '#10b981' }}>
-                      {benchmarkStatus === 'Passed' ? benchmarkMetrics.thrustWeight : '—'}
+                    <div style={{
+                      fontSize: '0.92rem',
+                      fontWeight: 700,
+                      color: benchmarkMetrics.thrustWeight.includes('FAIL') ? '#ef4444' : '#10b981',
+                    }}>
+                      {benchmarkStatus === 'Passed' || benchmarkStatus === 'Failed' ? benchmarkMetrics.thrustWeight : '—'}
                     </div>
                   </div>
                 </div>
 
-                {benchmarkStatus === 'Passed' && (
+                {(benchmarkStatus === 'Passed' || benchmarkStatus === 'Failed') && (
                   <div style={{
                     marginTop: '10px',
                     padding: '8px 10px',
                     borderRadius: '6px',
-                    background: '#0d1526',
+                    background: benchmarkStatus === 'Passed' ? 'rgba(16, 185, 129, 0.08)' : 'rgba(239, 68, 68, 0.08)',
+                    border: benchmarkStatus === 'Passed' ? '1px solid rgba(16, 185, 129, 0.3)' : '1px solid rgba(239, 68, 68, 0.3)',
                     fontSize: '0.72rem',
-                    color: '#94a3b8',
+                    color: benchmarkStatus === 'Passed' ? '#cbd5e1' : '#fca5a5',
                     lineHeight: 1.4,
                   }}>
                     {benchmarkMetrics.recommendation}
