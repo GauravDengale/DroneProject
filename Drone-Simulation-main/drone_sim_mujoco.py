@@ -31,6 +31,21 @@ GRAVITY = -9.81
 DRONE_MASS = 1.6
 TIME_STEP = 1.0 / FPS_TARGET
 MAX_THRUST = 40.0                 # Newtons total (4 rotors combined)
+
+# Dynamically load custom drone physical parameters if saved
+CONFIG_PATH = os.path.join(BASE_DIR, "saved_config.json")
+if os.path.exists(CONFIG_PATH):
+    try:
+        with open(CONFIG_PATH, "r") as f:
+            cfg = json.load(f)
+            w = cfg.get("totalWeight") or cfg.get("weight") or cfg.get("mass")
+            if w:
+                DRONE_MASS = float(w) / 1000.0 if float(w) > 20 else float(w)
+            t = cfg.get("totalThrust") or cfg.get("thrust")
+            if t:
+                MAX_THRUST = (float(t) / 1000.0) * 9.81 if float(t) > 50 else float(t)
+    except Exception:
+        pass
 THROTTLE_STEP = 0.012             # per frame throttle change when key pressed
 THROTTLE_DECAY = 0.995           # small decay when not pressing
 MAX_ALT_RATE = 6.0               # m/s vertical speed cap

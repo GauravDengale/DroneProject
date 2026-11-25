@@ -161,13 +161,14 @@ export default function DroneForgeBuilder({
     setInstalledComponents(fullBuild);
   };
 
-  // Physics & Performance Metrics Calculations
+  // Physics & Performance Metrics Calculations (First-Principles Aerodynamics)
   const metrics = useMemo(() => {
     const totalWeight = installedComponents.reduce((acc, c) => acc + (c.weight || 0), 0);
 
     // Motor Thrust
     const motorList = installedComponents.filter((c) => c.category === 'motors');
     const totalThrust = motorList.reduce((acc, m) => acc + (m.thrust || 0), 0);
+    const numMotors = Math.max(motorList.length, 1);
 
     // Thrust to weight ratio
     let twr = 0;
@@ -175,22 +176,83 @@ export default function DroneForgeBuilder({
       twr = totalThrust / totalWeight;
     }
 
-    // Max speed estimate (km/h)
+    // 1. Aerodynamic Maximum Speed (Propeller Pitch Speed & Aerodynamic Drag Balance)
     let maxSpeed = 0;
-    if (twr > 1) {
-      maxSpeed = Math.round(twr * 15.2);
-      if (maxSpeed > 175) maxSpeed = 170;
-      if (totalWeight > 500 && maxSpeed > 105) maxSpeed = 101;
+    if (twr > 1.0 && motorComp && propComp && batteryComp) {
+      const kv = motorComp.kv || 1400;
+      const batteryVoltage = batteryComp.voltage || 14.8;
+      const propPitch = parseFloat(propComp.pitch) || 4.0; // inches
+
+      // Loaded RPM under nominal voltage sag (~82% of no-load RPM)
+      const rpm = kv * batteryVoltage * 0.82;
+
+      // Theoretical Propeller Pitch Velocity: V_pitch = (RPM * Pitch * 0.0254 / 60) * 3.6 km/h
+      const pitchSpeedKmh = (rpm * propPitch * 0.0254 / 60) * 3.6;
+
+      // Maximum Forward Thrust at 45 degree tilt: F_fwd = T_total * sin(45°) (in Newtons)
+      const forwardThrustN = (totalThrust / 1000) * 9.81 * Math.sin(Math.PI / 4);
+
+      // Aerodynamic Drag Model: F_drag = 0.5 * rho * Cd * A * v^2
+      // Reference frontal area derived from frame wheelbase (meters)
+      const frameWheelbaseM = (frameComp?.size ? parseFloat(frameComp.size) : 250) / 1000;
+      const frontalArea = 0.10 * Math.pow(frameWheelbaseM, 2) + 0.010; // m^2
+      const cd = 1.15; // Bluff body quad drag coefficient
+      const rho = 1.225; // Air density kg/m^3
+
+      // Drag-limited terminal velocity (km/h)
+      const dragLimitedSpeedKmh = Math.sqrt((2 * forwardThrustN) / Math.max(rho * cd * frontalArea, 0.005)) * 3.6;
+
+      // True top speed is bounded by prop pitch speed and aerodynamic drag
+      maxSpeed = Math.round(Math.min(pitchSpeedKmh * 0.90, dragLimitedSpeedKmh));
+    } else if (twr > 1.0) {
+      maxSpeed = Math.round(Math.sqrt((twr - 1) * 9.81 / 0.04) * 3.6 * 0.85);
     }
 
-    // Flight Time estimate (minutes)
+    // 2. Momentum / Actuator Disk Theory Hover Power & Flight Time
     let flightTime = 0;
+    let hoverWatts = 0;
     if (batteryComp && totalWeight > 0 && totalThrust > 0) {
-      // Current at hover approx: (totalWeight / totalThrust) * motor_max_amps * 4
-      const hoverFraction = totalWeight / totalThrust;
-      const hoverAmps = hoverFraction * 32; // ~32A max draw for quad
-      const hours = (batteryComp.capacity / 1000) * 0.8 / Math.max(hoverAmps, 8);
-      flightTime = Math.max(Math.round(hours * 60), 4);
+      if (twr < 1.0) {
+        flightTime = 0;
+      } else {
+        const propDiameterInches = parseFloat(propComp?.diameter) || 5.0;
+        const propRadiusM = (propDiameterInches * 0.0254) / 2;
+        const diskArea = Math.PI * Math.pow(propRadiusM, 2); // m^2 per rotor
+        const rho = 1.225; // kg/m^3
+
+        // Hover thrust required per rotor (in Newtons)
+        const hoverThrustPerRotorN = ((totalWeight / 1000) * 9.81) / numMotors;
+
+        // Ideal Induced Velocity from Actuator Disk Theory: v_i = sqrt(T / (2 * rho * A))
+        const inducedVelocity = Math.sqrt(hoverThrustPerRotorN / Math.max(2 * rho * diskArea, 0.001));
+
+        // Ideal induced aerodynamic power: P_induced = T * v_i
+        const idealInducedPower = hoverThrustPerRotorN * inducedVelocity;
+
+        // Figure of Merit (FM) accounts for profile drag, tip losses, and swirl
+        const isTriBlade = propComp?.blades === 3;
+        const figureOfMerit = isTriBlade ? 0.64 : 0.70;
+
+        // Actual aerodynamic power per rotor
+        const actualAeroPowerPerRotor = idealInducedPower / figureOfMerit;
+
+        // Electrical motor/ESC efficiency (~78%)
+        const motorEfficiency = 0.78;
+        const electricalPowerPerMotor = actualAeroPowerPerRotor / motorEfficiency;
+
+        // Total hover power: motors + avionics base load (FC, receiver, video ~5W)
+        hoverWatts = (numMotors * electricalPowerPerMotor) + 5.0;
+
+        // Battery Usable Energy (Safe 80% Depth of Discharge for LiPo health)
+        const batteryCapacityAh = (batteryComp.capacity || 1500) / 1000;
+        const batteryNominalVoltage = batteryComp.voltage || 14.8;
+        const totalEnergyWh = batteryCapacityAh * batteryNominalVoltage;
+        const usableEnergyWh = totalEnergyWh * 0.80; // 80% DOD
+
+        // Flight Endurance in Minutes = (Wh / W) * 60
+        flightTime = (usableEnergyWh / Math.max(hoverWatts, 10.0)) * 60;
+        flightTime = Math.max(Math.round(flightTime * 10) / 10, 0); // 1 decimal precision
+      }
     }
 
     // Build Progress:
@@ -207,13 +269,14 @@ export default function DroneForgeBuilder({
     return {
       totalWeight,
       totalThrust,
+      hoverWatts: hoverWatts > 0 ? `${Math.round(hoverWatts)}W` : 'N/A',
       twr: twr > 0 ? `${twr.toFixed(1)}:1` : 'N/A',
       maxSpeed: maxSpeed > 0 ? `${maxSpeed} km/h` : 'N/A',
-      flightTime: flightTime > 0 ? `~${flightTime} min` : 'N/A',
+      flightTime: flightTime > 0 ? `${flightTime} min` : twr < 1.0 && totalWeight > 0 ? '0 min (Cannot Lift)' : 'N/A',
       progress,
       isComplete: progress === 100,
     };
-  }, [installedComponents, hasFrame, hasMotors, hasProps, hasBattery, hasFC, batteryComp]);
+  }, [installedComponents, hasFrame, hasMotors, hasProps, hasBattery, hasFC, batteryComp, motorComp, propComp, frameComp]);
 
   // Suggestions dynamic logic matching Figures 7.1-7.5
   const suggestions = useMemo(() => {
@@ -763,15 +826,40 @@ export default function DroneForgeBuilder({
               </span>
               <span style={{
                 fontWeight: 600,
-                color: metrics.flightTime !== 'N/A' ? '#f59e0b' : '#64748b',
+                color: metrics.flightTime.includes('Cannot') ? '#ef4444' : metrics.flightTime !== 'N/A' ? '#10b981' : '#64748b',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '4px',
               }}>
                 {metrics.flightTime}
-                {metrics.flightTime !== 'N/A' && <AlertTriangle size={13} />}
+                {metrics.flightTime.includes('Cannot') ? (
+                  <AlertTriangle size={13} style={{ color: '#ef4444' }} />
+                ) : metrics.flightTime !== 'N/A' ? (
+                  <TrendingUp size={13} style={{ color: '#10b981' }} />
+                ) : null}
               </span>
             </div>
+
+            {/* Hover Power */}
+            {metrics.hoverWatts !== 'N/A' && (
+              <div style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                fontSize: '0.82rem',
+              }}>
+                <span style={{ color: '#94a3b8', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <Sparkles size={14} style={{ color: '#38bdf8' }} /> Hover Power
+                </span>
+                <span style={{
+                  fontWeight: 600,
+                  fontFamily: 'monospace',
+                  color: '#38bdf8',
+                }}>
+                  {metrics.hoverWatts}
+                </span>
+              </div>
+            )}
 
             {/* Max Speed */}
             <div style={{

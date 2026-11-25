@@ -454,6 +454,24 @@ export default function DroneForgeSimulator({
     const totalMassGrams = installedComponents.reduce((acc, c) => acc + (c.weight || 0), 0);
     simRef.current.physics.mass = totalMassGrams > 0 ? totalMassGrams / 1000 : 1.2;
 
+    // Calculate actual physical maximum thrust (Newtons) directly from installed motors
+    const motorList = installedComponents.filter((c) => c.category === 'motors');
+    const totalMotorThrustGrams = motorList.reduce((acc, m) => acc + (m.thrust || 0), 0);
+    simRef.current.physics.maxThrust = totalMotorThrustGrams > 0 ? (totalMotorThrustGrams / 1000) * 9.81 : 33.35;
+
+    // Calculate dynamic aerodynamic drag from frame geometry
+    const frameItem = installedComponents.find((c) => c.category === 'frames');
+    const frameSizeM = (frameItem?.size ? parseFloat(frameItem.size) : 250) / 1000;
+    const refArea = 0.10 * Math.pow(frameSizeM, 2) + 0.012; // frontal m^2
+    simRef.current.physics.linearDrag = 0.5 * 1.225 * 1.15 * refArea * 4.5;
+
+    // Motor KV and Battery Voltage for physical RPM calculations
+    const motorItem = installedComponents.find((c) => c.category === 'motors');
+    const batteryItem = installedComponents.find((c) => c.category === 'power');
+    const kv = motorItem?.kv || 1400;
+    const nominalVoltage = batteryItem?.voltage || 14.8;
+    const maxPhysicalRPM = Math.round(kv * nominalVoltage * 0.85);
+
     droneGroup.position.set(0, 0.3, 0);
     scene.add(droneGroup);
     simRef.current.droneObj = droneGroup;
@@ -486,10 +504,11 @@ export default function DroneForgeSimulator({
       // Smooth throttle response
       p.throttle += (p.targetThrottle - p.throttle) * 6.0 * delta;
 
-      // Auto-Hover Controller
+      // Auto-Hover Controller (Closed-Loop Equilibrium PID)
       if (p.hoverMode) {
         const altErr = p.targetAlt - p.pos.y;
-        const hoverThrottle = Math.min(Math.max(0.42 + altErr * 0.25 - p.vel.y * 0.3, 0.0), 0.95);
+        const eqThrottle = (totalMass * 9.81) / Math.max(p.maxThrust, 1.0);
+        const hoverThrottle = Math.min(Math.max(eqThrottle + altErr * 0.30 - p.vel.y * 0.35, 0.0), 1.0);
         p.targetThrottle = hoverThrottle;
       }
 
@@ -590,8 +609,8 @@ export default function DroneForgeSimulator({
       droneGroup.position.copy(p.pos);
       droneGroup.rotation.set(p.rot.x, p.rot.y, p.rot.z);
 
-      // Spin Rotors
-      const rpm = p.throttle * 6500;
+      // Spin Rotors based on real Motor KV & Battery Voltage
+      const rpm = Math.round(p.throttle * maxPhysicalRPM);
       const rotorSpeed = (rpm / 60) * Math.PI * 2 * delta;
       simRef.current.rotors.forEach((rotor, idx) => {
         rotor.rotation.y += (idx % 2 === 0 ? 1 : -1) * rotorSpeed;
@@ -623,9 +642,9 @@ export default function DroneForgeSimulator({
         });
       }
 
-      // Engine Sound Synth Modulation
+      // Engine Sound Synth Modulation based on actual Motor RPM harmonics
       if (simRef.current.audioCtx && simRef.current.osc1) {
-        const baseFreq = 120 + p.throttle * 420;
+        const baseFreq = Math.max(60, 60 + (rpm / 60) * 2.5); // fundamental blade pass frequency
         simRef.current.osc1.frequency.setValueAtTime(baseFreq, simRef.current.audioCtx.currentTime);
         simRef.current.osc2.frequency.setValueAtTime(baseFreq * 2, simRef.current.audioCtx.currentTime);
         simRef.current.gainNode.gain.setValueAtTime(0.02 + p.throttle * 0.08, simRef.current.audioCtx.currentTime);
@@ -992,9 +1011,38 @@ export default function DroneForgeSimulator({
       passed = isComplete && twr >= 1.4;
     }
 
-    const stability = !isComplete ? 0 : twr < 1.0 ? 15 : isF7OrH7 ? 99 : 96;
-    const efficiency = !isComplete ? 0 : totalWeight > 800 ? 88 : 95;
-    const responseTime = !fcComp ? 'N/A' : isF7OrH7 ? '11ms' : '16ms';
+    // Dynamic Stability Score (0–100%) from TWR headroom, Gyro MCU loop, and frame rigidity
+    let stability = 0;
+    if (isComplete) {
+      const twrStability = Math.min(1.0, twr / 1.6) * 45; // TWR headroom
+      const fcStability = isF7OrH7 ? 35 : fcComp?.id === 'fc-f4' ? 30 : 15; // Gyro rate & MCU
+      const frameItem = installedComponents.find((c) => c.category === 'frames');
+      const frameRigidity = frameItem?.material?.includes('Carbon') ? 19 : 14;
+      stability = Math.round(Math.min(99, twrStability + fcStability + frameRigidity));
+    }
+
+    // Dynamic Power Efficiency (0–100% derived from Actuator Disk loading)
+    let efficiency = 0;
+    if (isComplete && twr >= 1.0) {
+      const propItem = installedComponents.find((c) => c.category === 'propellers');
+      const propDia = parseFloat(propItem?.diameter) || 5.0;
+      const diskAreaPerRotor = Math.PI * Math.pow((propDia * 0.0254) / 2, 2);
+      const totalDiskArea = Math.max(diskAreaPerRotor * 4, 0.01);
+      const diskLoading = (totalWeight / 1000) / totalDiskArea; // kg/m^2
+      efficiency = Math.round(Math.min(97, Math.max(60, 96 - (diskLoading - 10) * 1.5)));
+    }
+
+    // Dynamic Response Time (ms) from rotor spool-up inertia & FC bus latency
+    let responseTime = 'N/A';
+    if (fcComp) {
+      const fcLatency = isF7OrH7 ? 2 : 4; // ms
+      const propItem = installedComponents.find((c) => c.category === 'propellers');
+      const motorItem = installedComponents.find((c) => c.category === 'motors');
+      const propWeight = propItem?.weight || 8;
+      const motorThrust = motorItem?.thrust || 850;
+      const mechanicalTimeConstant = Math.round((propWeight * 120) / Math.max(motorThrust, 100)); // ~8-14ms
+      responseTime = `${fcLatency + mechanicalTimeConstant}ms`;
+    }
 
     let recommendation = '';
     if (passed) {
