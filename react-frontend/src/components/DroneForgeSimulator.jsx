@@ -117,6 +117,7 @@ export default function DroneForgeSimulator({
     renderer: null,
     animFrame: null,
     wpMeshes: [],
+    wpGroup: null,
   });
 
   // Ensure default build if empty
@@ -224,6 +225,130 @@ export default function DroneForgeSimulator({
     };
   }, []);
 
+  // Waypoint 3D Visualization Builder
+  const updateWaypointMeshes = (scene, waypointsList, activeIndex = 0) => {
+    if (!scene) return;
+    if (simRef.current.wpGroup) {
+      scene.remove(simRef.current.wpGroup);
+      simRef.current.wpGroup.traverse((obj) => {
+        if (obj.geometry) obj.geometry.dispose();
+        if (obj.material) {
+          if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
+          else obj.material.dispose();
+        }
+      });
+      simRef.current.wpGroup = null;
+      simRef.current.wpMeshes = [];
+    }
+
+    if (!waypointsList || waypointsList.length === 0) return;
+
+    const wpGroup = new THREE.Group();
+    wpGroup.name = 'WaypointGroup';
+    const meshes = [];
+    const points = [];
+    points.push(new THREE.Vector3(0, 0.3, 0));
+
+    waypointsList.forEach((wp, idx) => {
+      const x = Number(wp.x) || 0;
+      const y = Number(wp.y) || 2;
+      const z = Number(wp.z) || 0;
+      points.push(new THREE.Vector3(x, y, z));
+
+      const isCurrent = idx === activeIndex;
+      const isCompleted = idx < activeIndex;
+      const baseColor = isCompleted ? 0x10b981 : isCurrent ? 0x00f0ff : 0x6366f1;
+
+      // 1. Vertical holographic beacon pole from ground
+      const poleH = Math.max(0.1, y);
+      const poleGeo = new THREE.CylinderGeometry(0.04, 0.04, poleH, 8);
+      const poleMat = new THREE.MeshBasicMaterial({
+        color: baseColor,
+        transparent: true,
+        opacity: 0.35,
+      });
+      const pole = new THREE.Mesh(poleGeo, poleMat);
+      pole.position.set(x, poleH / 2, z);
+      wpGroup.add(pole);
+
+      // 2. Ground landing ring
+      const groundRingGeo = new THREE.RingGeometry(0.6, 0.75, 24);
+      const groundRingMat = new THREE.MeshBasicMaterial({
+        color: baseColor,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.6,
+      });
+      const groundRing = new THREE.Mesh(groundRingGeo, groundRingMat);
+      groundRing.rotation.x = -Math.PI / 2;
+      groundRing.position.set(x, 0.04, z);
+      wpGroup.add(groundRing);
+
+      // 3. Floating rotating Torus ring at target altitude
+      const torusGeo = new THREE.TorusGeometry(0.8, 0.045, 12, 32);
+      const torusMat = new THREE.MeshStandardMaterial({
+        color: baseColor,
+        emissive: baseColor,
+        emissiveIntensity: 0.6,
+        roughness: 0.2,
+        metalness: 0.8,
+      });
+      const torus = new THREE.Mesh(torusGeo, torusMat);
+      torus.position.set(x, y, z);
+      torus.rotation.x = Math.PI / 2;
+      wpGroup.add(torus);
+
+      // 4. Floating glowing octahedron diamond
+      const diamondGeo = new THREE.OctahedronGeometry(0.35, 0);
+      const diamondMat = new THREE.MeshStandardMaterial({
+        color: isCurrent ? 0xffffff : baseColor,
+        emissive: baseColor,
+        emissiveIntensity: 0.8,
+        roughness: 0.1,
+        metalness: 0.9,
+      });
+      const diamond = new THREE.Mesh(diamondGeo, diamondMat);
+      diamond.position.set(x, y, z);
+      wpGroup.add(diamond);
+
+      meshes.push({
+        torus,
+        diamond,
+        pole,
+        groundRing,
+        baseY: y,
+        idx,
+      });
+    });
+
+    // 5. Connecting Trajectory Line
+    if (points.length > 1) {
+      const lineGeo = new THREE.BufferGeometry().setFromPoints(points);
+      const lineMat = new THREE.LineBasicMaterial({
+        color: 0x00f0ff,
+        transparent: true,
+        opacity: 0.65,
+      });
+      const trajectoryLine = new THREE.Line(lineGeo, lineMat);
+      wpGroup.add(trajectoryLine);
+    }
+
+    scene.add(wpGroup);
+    simRef.current.wpGroup = wpGroup;
+    simRef.current.wpMeshes = meshes;
+  };
+
+  // Update Waypoint 3D Meshes whenever waypoints change
+  useEffect(() => {
+    if (simRef.current.scene) {
+      updateWaypointMeshes(
+        simRef.current.scene,
+        waypoints,
+        simRef.current.mission?.currentIndex || 0
+      );
+    }
+  }, [waypoints]);
+
   // Three.js 3D Physics & Simulation Loop
   useEffect(() => {
     const container = mountRef.current;
@@ -330,6 +455,9 @@ export default function DroneForgeSimulator({
     droneGroup.position.set(0, 0.3, 0);
     scene.add(droneGroup);
     simRef.current.droneObj = droneGroup;
+
+    // Render 3D Waypoint Beacons & Flight Trajectory Path
+    updateWaypointMeshes(scene, waypoints, 0);
 
     // Simulation Clock & Physics Loop
     const clock = new THREE.Clock();
@@ -466,6 +594,32 @@ export default function DroneForgeSimulator({
       simRef.current.rotors.forEach((rotor, idx) => {
         rotor.rotation.y += (idx % 2 === 0 ? 1 : -1) * rotorSpeed;
       });
+
+      // Animate 3D Waypoint Beacons & Dynamic Pulsing
+      if (simRef.current.wpMeshes && simRef.current.wpMeshes.length > 0) {
+        const activeWpIdx = simRef.current.mission?.active ? (simRef.current.mission.currentIndex || 0) : -1;
+        simRef.current.wpMeshes.forEach((item) => {
+          item.torus.rotation.z += 0.02;
+          item.diamond.rotation.y += 0.035;
+          item.diamond.position.y = item.baseY + Math.sin(now * 3.5 + item.idx) * 0.12;
+
+          const isCurrent = item.idx === activeWpIdx;
+          const isDone = activeWpIdx > -1 && item.idx < activeWpIdx;
+          const col = isDone ? 0x10b981 : isCurrent ? 0x00f0ff : 0x6366f1;
+
+          if (item.torus?.material) {
+            item.torus.material.color.setHex(col);
+            item.torus.material.emissive.setHex(col);
+          }
+          if (item.diamond?.material) {
+            item.diamond.material.color.setHex(isCurrent ? 0xffffff : col);
+            item.diamond.material.emissive.setHex(col);
+          }
+          if (item.groundRing?.material) {
+            item.groundRing.material.color.setHex(col);
+          }
+        });
+      }
 
       // Engine Sound Synth Modulation
       if (simRef.current.audioCtx && simRef.current.osc1) {
@@ -813,7 +967,7 @@ export default function DroneForgeSimulator({
               gap: '10px',
               pointerEvents: 'auto',
             }}>
-              {/* Engine Audio Toggle Button (Turns glowing bright green when ON!) */}
+              {/* Engine Audio Toggle Button (Turns glowing bright green with live equalizer bars when ON!) */}
               <button
                 onClick={toggleAudio}
                 style={{
@@ -834,6 +988,14 @@ export default function DroneForgeSimulator({
               >
                 {audioEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}
                 <span>Engine Audio: {audioEnabled ? 'ON' : 'OFF'}</span>
+                {audioEnabled && (
+                  <span style={{ display: 'inline-flex', alignItems: 'flex-end', gap: '2px', height: '14px', marginLeft: '4px' }}>
+                    <span style={{ width: '2px', height: '60%', background: '#05141b', borderRadius: '1px', animation: 'pulse 0.7s infinite alternate' }} />
+                    <span style={{ width: '2px', height: '100%', background: '#05141b', borderRadius: '1px', animation: 'pulse 0.4s infinite alternate' }} />
+                    <span style={{ width: '2px', height: '40%', background: '#05141b', borderRadius: '1px', animation: 'pulse 0.6s infinite alternate' }} />
+                    <span style={{ width: '2px', height: '80%', background: '#05141b', borderRadius: '1px', animation: 'pulse 0.5s infinite alternate' }} />
+                  </span>
+                )}
               </button>
 
               {/* Camera Mode Toggle Button */}
@@ -884,7 +1046,7 @@ export default function DroneForgeSimulator({
             </div>
           </div>
 
-          {/* Cockpit HUD Overlays (Matching screenshot) */}
+          {/* Cockpit HUD Overlays */}
           <div style={{
             position: 'absolute',
             top: '70px',
@@ -912,47 +1074,147 @@ export default function DroneForgeSimulator({
               boxShadow: '0 8px 24px rgba(0, 0, 0, 0.4)',
             }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: '20px' }}>
-                <span>ALTITUDE:</span> <span style={{ color: '#fff', fontWeight: 700 }}>{hud.altitude} m</span>
+                <span style={{ color: '#94a3b8' }}>ALTITUDE:</span> <span style={{ color: '#fff', fontWeight: 700 }}>{hud.altitude} m</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: '20px' }}>
-                <span>SPEED:</span> <span style={{ color: '#fff', fontWeight: 700 }}>{hud.speed} km/h</span>
+                <span style={{ color: '#94a3b8' }}>SPEED:</span> <span style={{ color: '#fff', fontWeight: 700 }}>{hud.speed} km/h</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: '20px' }}>
-                <span>VERT SPEED:</span> <span style={{ color: '#fff', fontWeight: 700 }}>{hud.vSpd} m/s</span>
+                <span style={{ color: '#94a3b8' }}>VERT SPEED:</span> <span style={{ color: '#fff', fontWeight: 700 }}>{hud.vSpd} m/s</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: '20px' }}>
-                <span>ROTOR RPM:</span> <span style={{ color: '#fff', fontWeight: 700 }}>{hud.rpm} RPM</span>
+                <span style={{ color: '#94a3b8' }}>ROTOR RPM:</span> <span style={{ color: '#fff', fontWeight: 700 }}>{hud.rpm} RPM</span>
               </div>
             </div>
 
-            {/* Center Flight Mode Pill Badge */}
-            <div style={{
-              background: hud.flightMode === 'AUTO-HOVER ACTIVE'
-                ? 'linear-gradient(135deg, rgba(0, 240, 255, 0.25), rgba(16, 185, 129, 0.25))'
-                : hud.flightMode === 'AIRBORNE FLIGHT'
-                ? 'rgba(0, 240, 255, 0.2)'
-                : 'rgba(255, 255, 255, 0.06)',
-              border: hud.flightMode === 'AUTO-HOVER ACTIVE' ? '1px solid #10b981' : '1px solid #1e293b',
-              color: hud.flightMode === 'AUTO-HOVER ACTIVE' ? '#10b981' : '#94a3b8',
-              padding: '6px 18px',
-              borderRadius: '20px',
-              fontWeight: 700,
-              fontSize: '0.76rem',
-              letterSpacing: '1px',
-              fontFamily: 'monospace',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              boxShadow: '0 4px 16px rgba(0, 0, 0, 0.4)',
-            }}>
+            {/* Center Area: Flight Mode Pill & PFD Artificial Horizon */}
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
+              {/* Flight Mode Pill Badge */}
               <div style={{
-                width: '8px',
-                height: '8px',
-                borderRadius: '50%',
-                background: hud.flightMode === 'AUTO-HOVER ACTIVE' ? '#10b981' : '#64748b',
-                boxShadow: hud.flightMode === 'AUTO-HOVER ACTIVE' ? '0 0 8px #10b981' : 'none',
-              }} />
-              <span>{hud.flightMode}</span>
+                background: hud.flightMode === 'AUTO-HOVER ACTIVE'
+                  ? 'linear-gradient(135deg, rgba(0, 240, 255, 0.25), rgba(16, 185, 129, 0.25))'
+                  : hud.flightMode === 'AIRBORNE FLIGHT'
+                  ? 'rgba(0, 240, 255, 0.2)'
+                  : 'rgba(255, 255, 255, 0.06)',
+                border: hud.flightMode === 'AUTO-HOVER ACTIVE' ? '1px solid #10b981' : '1px solid #1e293b',
+                color: hud.flightMode === 'AUTO-HOVER ACTIVE' ? '#10b981' : '#94a3b8',
+                padding: '6px 18px',
+                borderRadius: '20px',
+                fontWeight: 700,
+                fontSize: '0.76rem',
+                letterSpacing: '1px',
+                fontFamily: 'monospace',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                boxShadow: '0 4px 16px rgba(0, 0, 0, 0.4)',
+              }}>
+                <div style={{
+                  width: '8px',
+                  height: '8px',
+                  borderRadius: '50%',
+                  background: hud.flightMode === 'AUTO-HOVER ACTIVE' ? '#10b981' : '#64748b',
+                  boxShadow: hud.flightMode === 'AUTO-HOVER ACTIVE' ? '0 0 8px #10b981' : 'none',
+                }} />
+                <span>{hud.flightMode}</span>
+              </div>
+
+              {/* Primary Flight Display (PFD) Artificial Horizon Gauge */}
+              <div style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                background: 'rgba(7, 12, 24, 0.92)',
+                backdropFilter: 'blur(10px)',
+                border: '1px solid rgba(0, 240, 255, 0.35)',
+                borderRadius: '12px',
+                padding: '5px 8px',
+                boxShadow: '0 8px 24px rgba(0, 0, 0, 0.5)',
+              }}>
+                <div style={{
+                  width: '72px',
+                  height: '72px',
+                  borderRadius: '50%',
+                  position: 'relative',
+                  overflow: 'hidden',
+                  border: '2px solid rgba(0, 240, 255, 0.7)',
+                  boxShadow: 'inset 0 0 8px rgba(0, 240, 255, 0.3)',
+                  background: '#070f1e',
+                }}>
+                  {/* Dynamic Horizon disk rotating with -roll and translating with pitch */}
+                  <div style={{
+                    position: 'absolute',
+                    width: '180%',
+                    height: '180%',
+                    top: '-40%',
+                    left: '-40%',
+                    transform: `rotate(${-hud.roll}deg) translateY(${Math.max(-26, Math.min(26, hud.pitch * 0.7))}px)`,
+                    transition: 'transform 0.05s linear',
+                  }}>
+                    {/* Sky */}
+                    <div style={{
+                      height: '50%',
+                      background: 'linear-gradient(to bottom, #0369a1, #0284c7)',
+                      position: 'relative',
+                    }}>
+                      <div style={{ position: 'absolute', bottom: '10px', left: '32%', right: '32%', height: '1px', background: 'rgba(255,255,255,0.7)' }} />
+                      <div style={{ position: 'absolute', bottom: '20px', left: '38%', right: '38%', height: '1px', background: 'rgba(255,255,255,0.5)' }} />
+                    </div>
+                    {/* Horizon line */}
+                    <div style={{ height: '2px', background: '#38bdf8', boxShadow: '0 0 4px #00f0ff' }} />
+                    {/* Ground */}
+                    <div style={{
+                      height: '50%',
+                      background: 'linear-gradient(to bottom, #1e293b, #0f172a)',
+                      position: 'relative',
+                    }}>
+                      <div style={{ position: 'absolute', top: '10px', left: '32%', right: '32%', height: '1px', background: 'rgba(255,255,255,0.7)' }} />
+                      <div style={{ position: 'absolute', top: '20px', left: '38%', right: '38%', height: '1px', background: 'rgba(255,255,255,0.5)' }} />
+                    </div>
+                  </div>
+
+                  {/* Fixed Center Reticle */}
+                  <div style={{
+                    position: 'absolute',
+                    top: '50%',
+                    left: '50%',
+                    transform: 'translate(-50%, -50%)',
+                    width: '32px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    pointerEvents: 'none',
+                  }}>
+                    <div style={{ width: '10px', height: '2px', background: '#f59e0b', boxShadow: '0 0 4px #f59e0b' }} />
+                    <div style={{ width: '4px', height: '4px', borderRadius: '50%', background: '#f59e0b', boxShadow: '0 0 5px #f59e0b' }} />
+                    <div style={{ width: '10px', height: '2px', background: '#f59e0b', boxShadow: '0 0 4px #f59e0b' }} />
+                  </div>
+
+                  {/* Top Pointer */}
+                  <div style={{
+                    position: 'absolute',
+                    top: '2px',
+                    left: '50%',
+                    transform: 'translateX(-50%)',
+                    width: 0,
+                    height: 0,
+                    borderLeft: '4px solid transparent',
+                    borderRight: '4px solid transparent',
+                    borderTop: '5px solid #00f0ff',
+                  }} />
+                </div>
+
+                <div style={{
+                  fontSize: '0.62rem',
+                  fontFamily: 'monospace',
+                  color: '#00f0ff',
+                  fontWeight: 700,
+                  marginTop: '2px',
+                  letterSpacing: '0.5px',
+                }}>
+                  P:{hud.pitch > 0 ? `+${hud.pitch}` : hud.pitch}° R:{hud.roll > 0 ? `+${hud.roll}` : hud.roll}°
+                </div>
+              </div>
             </div>
 
             {/* Right HUD Panel */}
@@ -971,16 +1233,16 @@ export default function DroneForgeSimulator({
               boxShadow: '0 8px 24px rgba(0, 0, 0, 0.4)',
             }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: '20px' }}>
-                <span>PITCH:</span> <span style={{ color: '#fff', fontWeight: 700 }}>{hud.pitch}°</span>
+                <span style={{ color: '#94a3b8' }}>PITCH:</span> <span style={{ color: '#fff', fontWeight: 700 }}>{hud.pitch}°</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: '20px' }}>
-                <span>ROLL:</span> <span style={{ color: '#fff', fontWeight: 700 }}>{hud.roll}°</span>
+                <span style={{ color: '#94a3b8' }}>ROLL:</span> <span style={{ color: '#fff', fontWeight: 700 }}>{hud.roll}°</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: '20px' }}>
-                <span>YAW:</span> <span style={{ color: '#fff', fontWeight: 700 }}>{hud.yaw}°</span>
+                <span style={{ color: '#94a3b8' }}>YAW:</span> <span style={{ color: '#fff', fontWeight: 700 }}>{hud.yaw}°</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: '20px' }}>
-                <span>THROTTLE:</span> <span style={{ color: '#fff', fontWeight: 700 }}>{hud.throttle}%</span>
+                <span style={{ color: '#94a3b8' }}>THROTTLE:</span> <span style={{ color: '#fff', fontWeight: 700 }}>{hud.throttle}%</span>
               </div>
             </div>
           </div>
@@ -1398,31 +1660,31 @@ export default function DroneForgeSimulator({
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.76rem' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ color: '#64748b' }}>Ascend (Throttle Up):</span>
+                    <span style={{ color: '#94a3b8' }}>Ascend (Throttle Up):</span>
                     <span style={{ color: '#00f0ff', fontFamily: 'monospace', fontWeight: 600 }}>Space</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ color: '#64748b' }}>Descend (Throttle Down):</span>
+                    <span style={{ color: '#94a3b8' }}>Descend (Throttle Down):</span>
                     <span style={{ color: '#00f0ff', fontFamily: 'monospace', fontWeight: 600 }}>Shift</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ color: '#64748b' }}>Forward / Backward:</span>
+                    <span style={{ color: '#94a3b8' }}>Forward / Backward:</span>
                     <span style={{ color: '#00f0ff', fontFamily: 'monospace', fontWeight: 600 }}>W / S</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ color: '#64748b' }}>Bank Left / Right:</span>
+                    <span style={{ color: '#94a3b8' }}>Bank Left / Right:</span>
                     <span style={{ color: '#00f0ff', fontFamily: 'monospace', fontWeight: 600 }}>A / D</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ color: '#64748b' }}>Yaw Rotation:</span>
+                    <span style={{ color: '#94a3b8' }}>Yaw Rotation:</span>
                     <span style={{ color: '#00f0ff', fontFamily: 'monospace', fontWeight: 600 }}>Q / E</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ color: '#64748b' }}>Auto-Hover Mode:</span>
+                    <span style={{ color: '#94a3b8' }}>Auto-Hover Mode:</span>
                     <span style={{ color: '#00f0ff', fontFamily: 'monospace', fontWeight: 600 }}>H</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ color: '#64748b' }}>Takeoff / Land:</span>
+                    <span style={{ color: '#94a3b8' }}>Takeoff / Land:</span>
                     <span style={{ color: '#00f0ff', fontFamily: 'monospace', fontWeight: 600 }}>T / L</span>
                   </div>
                 </div>
@@ -1715,25 +1977,25 @@ export default function DroneForgeSimulator({
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginTop: '10px' }}>
                   <div style={{ background: '#0d1526', padding: '8px', borderRadius: '6px' }}>
-                    <div style={{ fontSize: '0.68rem', color: '#64748b' }}>Stability Score</div>
+                    <div style={{ fontSize: '0.68rem', color: '#94a3b8' }}>Stability Score</div>
                     <div style={{ fontSize: '1rem', fontWeight: 700, color: '#10b981' }}>
                       {benchmarkStatus === 'Passed' ? benchmarkMetrics.stabilityScore : '—'}
                     </div>
                   </div>
                   <div style={{ background: '#0d1526', padding: '8px', borderRadius: '6px' }}>
-                    <div style={{ fontSize: '0.68rem', color: '#64748b' }}>Power Efficiency</div>
+                    <div style={{ fontSize: '0.68rem', color: '#94a3b8' }}>Power Efficiency</div>
                     <div style={{ fontSize: '1rem', fontWeight: 700, color: '#10b981' }}>
                       {benchmarkStatus === 'Passed' ? benchmarkMetrics.powerEfficiency : '—'}
                     </div>
                   </div>
                   <div style={{ background: '#0d1526', padding: '8px', borderRadius: '6px' }}>
-                    <div style={{ fontSize: '0.68rem', color: '#64748b' }}>Response Time</div>
+                    <div style={{ fontSize: '0.68rem', color: '#94a3b8' }}>Response Time</div>
                     <div style={{ fontSize: '1rem', fontWeight: 700, color: '#10b981' }}>
                       {benchmarkStatus === 'Passed' ? benchmarkMetrics.responseTime : '—'}
                     </div>
                   </div>
                   <div style={{ background: '#0d1526', padding: '8px', borderRadius: '6px' }}>
-                    <div style={{ fontSize: '0.68rem', color: '#64748b' }}>Thrust/Weight</div>
+                    <div style={{ fontSize: '0.68rem', color: '#94a3b8' }}>Thrust/Weight</div>
                     <div style={{ fontSize: '1rem', fontWeight: 700, color: '#10b981' }}>
                       {benchmarkStatus === 'Passed' ? benchmarkMetrics.thrustWeight : '—'}
                     </div>

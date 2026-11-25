@@ -17,6 +17,10 @@ import {
   ShieldAlert,
   ArrowRight,
   TrendingUp,
+  ChevronLeft,
+  ChevronRight,
+  Sliders,
+  Gauge,
 } from 'lucide-react';
 
 const CATEGORIES = [
@@ -36,6 +40,16 @@ export default function DroneForgeBuilder({
   onProceedToSimulate,
 }) {
   const [activeCategory, setActiveCategory] = useState('motors');
+  const [leftCollapsed, setLeftCollapsed] = useState(false);
+  const [rightCollapsed, setRightCollapsed] = useState(false);
+  const [toastNotification, setToastNotification] = useState(null);
+
+  const triggerToast = (msg) => {
+    setToastNotification(msg);
+    setTimeout(() => {
+      setToastNotification((prev) => (prev?.id === msg.id ? null : prev));
+    }, 2200);
+  };
 
   // Helper getters
   const hasFrame = installedComponents.some((c) => c.category === 'frames');
@@ -51,6 +65,8 @@ export default function DroneForgeBuilder({
 
   // Add Component Handler
   const handleAddComponent = (item) => {
+    triggerToast({ id: Date.now(), name: item.name, action: 'Mounted' });
+
     // If Frame: replace existing frame
     if (item.category === 'frames') {
       setInstalledComponents((prev) => [
@@ -115,16 +131,20 @@ export default function DroneForgeBuilder({
 
   // Remove Component Handler
   const handleRemoveComponent = (instanceId) => {
+    const comp = installedComponents.find((c) => c.instanceId === instanceId);
+    triggerToast({ id: Date.now(), name: comp?.name || 'Component', action: 'Removed' });
     setInstalledComponents((prev) => prev.filter((c) => c.instanceId !== instanceId));
   };
 
   // Clear All
   const handleClearAll = () => {
+    triggerToast({ id: Date.now(), name: 'All Components', action: 'Cleared' });
     setInstalledComponents([]);
   };
 
   // Quick Preset Builder (matches Black Book complete build)
   const handleLoadDemoBuild = () => {
+    triggerToast({ id: Date.now(), name: 'Complete Drone Build', action: 'Loaded Preset' });
     const frame = COMPONENT_CATALOG.frames[0]; // X-Frame 250 (120g)
     const motor = COMPONENT_CATALOG.motors[0]; // Motor 2212 (45g * 4 = 180g)
     const prop = COMPONENT_CATALOG.propellers[0]; // Propeller 5x4 (8g * 4 = 32g)
@@ -232,7 +252,8 @@ export default function DroneForgeBuilder({
   return (
     <div style={{
       display: 'grid',
-      gridTemplateColumns: '320px 1fr 340px',
+      gridTemplateColumns: `${leftCollapsed ? '52px' : '320px'} 1fr ${rightCollapsed ? '52px' : '340px'}`,
+      transition: 'grid-template-columns 0.25s cubic-bezier(0.4, 0, 0.2, 1)',
       height: 'calc(100vh - 61px)',
       background: '#070a12',
       color: '#f1f5f9',
@@ -246,40 +267,134 @@ export default function DroneForgeBuilder({
         borderRight: '1px solid #162032',
         overflow: 'hidden',
       }}>
-        {/* Panel Header */}
-        <div style={{
-          padding: '18px 20px 14px',
-          borderBottom: '1px solid #162032',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-        }}>
-          <div>
-            <h2 style={{ fontSize: '1.05rem', fontWeight: 600, color: '#f8fafc', margin: 0 }}>
-              Components
-            </h2>
-            <p style={{ fontSize: '0.74rem', color: '#64748b', margin: 0 }}>
-              Click or drag to assemble
-            </p>
-          </div>
-          {installedComponents.length === 0 && (
+        {leftCollapsed ? (
+          <div style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            padding: '16px 0',
+            gap: '10px',
+            height: '100%',
+          }}>
             <button
-              onClick={handleLoadDemoBuild}
+              onClick={() => setLeftCollapsed(false)}
               style={{
-                fontSize: '0.72rem',
-                color: '#1ae5be',
                 background: 'rgba(26, 229, 190, 0.1)',
                 border: '1px solid rgba(26, 229, 190, 0.3)',
-                padding: '4px 8px',
-                borderRadius: '6px',
+                borderRadius: '8px',
+                padding: '8px',
+                color: '#1ae5be',
                 cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
               }}
-              title="Load completed drone configuration from report"
+              title="Expand Components Panel"
             >
-              + Quick Load
+              <ChevronRight size={18} />
             </button>
-          )}
-        </div>
+
+            <div style={{ width: '32px', height: '1px', background: '#162032', margin: '4px 0' }} />
+
+            {CATEGORIES.map((cat) => {
+              const Icon = cat.icon;
+              const isActive = activeCategory === cat.id;
+              return (
+                <button
+                  key={cat.id}
+                  onClick={() => {
+                    setActiveCategory(cat.id);
+                    setLeftCollapsed(false);
+                  }}
+                  style={{
+                    background: isActive ? 'rgba(26, 229, 190, 0.15)' : 'transparent',
+                    border: isActive ? '1px solid #1ae5be' : '1px solid transparent',
+                    borderRadius: '8px',
+                    padding: '8px',
+                    color: isActive ? '#1ae5be' : '#64748b',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    transition: 'all 0.15s ease',
+                  }}
+                  title={cat.label}
+                >
+                  <Icon size={18} />
+                </button>
+              );
+            })}
+
+            <div style={{ marginTop: 'auto', marginBottom: '12px', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+              <div style={{
+                fontSize: '0.68rem',
+                fontFamily: 'monospace',
+                fontWeight: 700,
+                color: '#1ae5be',
+                background: 'rgba(26, 229, 190, 0.12)',
+                border: '1px solid rgba(26, 229, 190, 0.25)',
+                padding: '3px 6px',
+                borderRadius: '6px',
+              }}>
+                {installedComponents.length}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <>
+            {/* Panel Header */}
+            <div style={{
+              padding: '18px 20px 14px',
+              borderBottom: '1px solid #162032',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+            }}>
+              <div>
+                <h2 style={{ fontSize: '1.05rem', fontWeight: 600, color: '#f8fafc', margin: 0 }}>
+                  Components
+                </h2>
+                <p style={{ fontSize: '0.74rem', color: '#94a3b8', margin: 0 }}>
+                  Click or drag to assemble
+                </p>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                {installedComponents.length === 0 && (
+                  <button
+                    onClick={handleLoadDemoBuild}
+                    style={{
+                      fontSize: '0.72rem',
+                      color: '#1ae5be',
+                      background: 'rgba(26, 229, 190, 0.1)',
+                      border: '1px solid rgba(26, 229, 190, 0.3)',
+                      padding: '4px 8px',
+                      borderRadius: '6px',
+                      cursor: 'pointer',
+                    }}
+                    title="Load completed drone configuration from report"
+                  >
+                    + Quick Load
+                  </button>
+                )}
+                <button
+                  onClick={() => setLeftCollapsed(true)}
+                  style={{
+                    background: 'transparent',
+                    border: '1px solid #1e293b',
+                    borderRadius: '6px',
+                    padding: '4px 6px',
+                    color: '#94a3b8',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                  title="Collapse Components Panel"
+                >
+                  <ChevronLeft size={16} />
+                </button>
+              </div>
+            </div>
 
         {/* Category Pills (Motors, Propellers, Frames, Power, Electronics, Sensors, Cameras, Accessories) */}
         <div style={{
@@ -392,7 +507,7 @@ export default function DroneForgeBuilder({
                     gap: '8px',
                     marginTop: '4px',
                   }}>
-                    <span style={{ fontSize: '0.74rem', color: '#64748b' }}>
+                    <span style={{ fontSize: '0.74rem', color: '#94a3b8' }}>
                       {item.weight}g
                     </span>
                     {item.thrust && (
@@ -434,7 +549,7 @@ export default function DroneForgeBuilder({
 
                 {/* Add indicator */}
                 <div style={{
-                  color: '#64748b',
+                  color: '#94a3b8',
                   fontSize: '0.72rem',
                   fontWeight: 600,
                 }}>
@@ -444,10 +559,39 @@ export default function DroneForgeBuilder({
             );
           })}
         </div>
+          </>
+        )}
       </div>
 
       {/* ================= CENTER PANEL: 3D WORKSPACE ================= */}
       <div style={{ position: 'relative', height: '100%', overflow: 'hidden' }}>
+        {/* Tactile Component Feedback Toast Badge */}
+        {toastNotification && (
+          <div style={{
+            position: 'absolute',
+            top: '20px',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 30,
+            background: 'rgba(7, 12, 24, 0.94)',
+            backdropFilter: 'blur(12px)',
+            border: '1px solid #10b981',
+            boxShadow: '0 8px 32px rgba(16, 185, 129, 0.4)',
+            borderRadius: '24px',
+            padding: '8px 18px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            fontSize: '0.82rem',
+            fontWeight: 600,
+            color: '#f8fafc',
+            pointerEvents: 'none',
+          }}>
+            <CheckCircle2 size={16} style={{ color: '#10b981' }} />
+            <span>{toastNotification.action}: <strong style={{ color: '#1ae5be' }}>{toastNotification.name}</strong></span>
+          </div>
+        )}
+
         <DroneForgeCanvas
           installedComponents={installedComponents}
           isSimulating={false}
@@ -463,15 +607,81 @@ export default function DroneForgeBuilder({
         borderLeft: '1px solid #162032',
         overflow: 'hidden',
       }}>
-        {/* Panel Header */}
-        <div style={{
-          padding: '18px 20px 14px',
-          borderBottom: '1px solid #162032',
-        }}>
-          <h2 style={{ fontSize: '1.05rem', fontWeight: 600, color: '#f8fafc', margin: 0 }}>
-            Performance
-          </h2>
-        </div>
+        {rightCollapsed ? (
+          <div style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            padding: '16px 0',
+            gap: '16px',
+            height: '100%',
+          }}>
+            <button
+              onClick={() => setRightCollapsed(false)}
+              style={{
+                background: 'rgba(26, 229, 190, 0.1)',
+                border: '1px solid rgba(26, 229, 190, 0.3)',
+                borderRadius: '8px',
+                padding: '8px',
+                color: '#1ae5be',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+              title="Expand Performance Panel"
+            >
+              <ChevronLeft size={18} />
+            </button>
+
+            <div style={{ width: '32px', height: '1px', background: '#162032', margin: '4px 0' }} />
+
+            <div title={`Total Weight: ${metrics.weight}g`} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px' }}>
+              <Layers size={17} style={{ color: '#94a3b8' }} />
+              <span style={{ fontSize: '0.64rem', fontFamily: 'monospace', fontWeight: 700, color: '#1ae5be' }}>{metrics.weight}g</span>
+            </div>
+
+            <div title={`Thrust-to-Weight: ${metrics.twr}:1`} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px' }}>
+              <Gauge size={17} style={{ color: '#00f0ff' }} />
+              <span style={{ fontSize: '0.64rem', fontFamily: 'monospace', fontWeight: 700, color: '#00f0ff' }}>{metrics.twr}x</span>
+            </div>
+
+            <div title={`Est Flight Time: ${metrics.flightTime} min`} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3px' }}>
+              <Battery size={17} style={{ color: '#f59e0b' }} />
+              <span style={{ fontSize: '0.64rem', fontFamily: 'monospace', fontWeight: 700, color: '#f59e0b' }}>{metrics.flightTime}m</span>
+            </div>
+          </div>
+        ) : (
+          <>
+            {/* Panel Header */}
+            <div style={{
+              padding: '18px 20px 14px',
+              borderBottom: '1px solid #162032',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+            }}>
+              <h2 style={{ fontSize: '1.05rem', fontWeight: 600, color: '#f8fafc', margin: 0 }}>
+                Performance
+              </h2>
+              <button
+                onClick={() => setRightCollapsed(true)}
+                style={{
+                  background: 'transparent',
+                  border: '1px solid #1e293b',
+                  borderRadius: '6px',
+                  padding: '4px 6px',
+                  color: '#94a3b8',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+                title="Collapse Performance Panel"
+              >
+                <ChevronRight size={16} />
+              </button>
+            </div>
 
         {/* Build Progress & Metrics */}
         <div style={{
@@ -783,6 +993,8 @@ export default function DroneForgeBuilder({
             })}
           </div>
         </div>
+          </>
+        )}
       </div>
     </div>
   );
