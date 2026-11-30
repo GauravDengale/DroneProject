@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import DroneForgeCanvas from './DroneForgeCanvas';
-import { COMPONENT_CATALOG } from '../data/droneForgeData';
+import { COMPONENT_CATALOG, createDefaultDroneBuild } from '../data/droneForgeData';
 import {
   Layers,
   Wind,
@@ -142,23 +142,10 @@ export default function DroneForgeBuilder({
     setInstalledComponents([]);
   };
 
-  // Quick Preset Builder (matches Black Book complete build)
+  // Quick Preset Builder (loads flagship 18-component Long Range 500 build)
   const handleLoadDemoBuild = () => {
-    triggerToast({ id: Date.now(), name: 'Complete Drone Build', action: 'Loaded Preset' });
-    const frame = COMPONENT_CATALOG.frames[0]; // X-Frame 250 (120g)
-    const motor = COMPONENT_CATALOG.motors[0]; // Motor 2212 (45g * 4 = 180g)
-    const prop = COMPONENT_CATALOG.propellers[0]; // Propeller 5x4 (8g * 4 = 32g)
-    const bat = COMPONENT_CATALOG.power[1]; // 4S 1500mAh LiPo (180g)
-    const fc = COMPONENT_CATALOG.electronics[0]; // Flight Controller F4 (8g)
-
-    const fullBuild = [
-      { ...frame, instanceId: `frame-${Date.now()}` },
-      ...Array.from({ length: 4 }).map((_, i) => ({ ...motor, instanceId: `motor-${i}-${Date.now()}` })),
-      ...Array.from({ length: 4 }).map((_, i) => ({ ...prop, instanceId: `prop-${i}-${Date.now()}` })),
-      { ...bat, instanceId: `bat-${Date.now()}` },
-      { ...fc, instanceId: `fc-${Date.now()}` },
-    ];
-    setInstalledComponents(fullBuild);
+    triggerToast({ id: Date.now(), name: 'Long Range 500 Build', action: 'Loaded Preset' });
+    setInstalledComponents(createDefaultDroneBuild(Date.now()));
   };
 
   // Physics & Performance Metrics Calculations (First-Principles Aerodynamics)

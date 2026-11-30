@@ -48,6 +48,39 @@ export const COMPONENT_CATALOG = {
   ],
 };
 
+/**
+ * Generates the flagship 18-component Long Range 500 default drone build (1021g, 3.8:1 TWR, 25.9 min flight).
+ */
+export function createDefaultDroneBuild(prefix = Date.now()) {
+  const frame = COMPONENT_CATALOG.frames[3]; // Long Range 500 (220g)
+  const motor = COMPONENT_CATALOG.motors[3]; // Motor 2306 (28g * 4 = 112g)
+  const prop = COMPONENT_CATALOG.propellers[3]; // Tri-Blade 5x4x3 (11g * 4 = 44g)
+  const bat = COMPONENT_CATALOG.power[2]; // 6S 4500mAh LiPo (520g)
+  const fc = COMPONENT_CATALOG.electronics[0]; // Flight Controller F4 (8g)
+  const lidar = COMPONENT_CATALOG.sensors[0]; // LiDAR Sensor (25g)
+  const flow = COMPONENT_CATALOG.sensors[1]; // Optical Flow Sensor (15g)
+  const baro = COMPONENT_CATALOG.sensors[2]; // Barometer BMP280 (4g)
+  const cam = COMPONENT_CATALOG.cameras[0]; // FPV Camera Micro (8g)
+  const led = COMPONENT_CATALOG.accessories[0]; // LED Navigation Strips (12g)
+  const skids = COMPONENT_CATALOG.accessories[1]; // Carbon Landing Skids (35g)
+  const gps = COMPONENT_CATALOG.accessories[2]; // GPS Mount Antenna (18g)
+
+  return [
+    { ...frame, instanceId: `frame-${prefix}` },
+    ...Array.from({ length: 4 }).map((_, i) => ({ ...motor, instanceId: `motor-${i}-${prefix}` })),
+    ...Array.from({ length: 4 }).map((_, i) => ({ ...prop, instanceId: `prop-${i}-${prefix}` })),
+    { ...bat, instanceId: `bat-${prefix}` },
+    { ...fc, instanceId: `fc-${prefix}` },
+    { ...lidar, instanceId: `sens-lidar-${prefix}` },
+    { ...flow, instanceId: `sens-flow-${prefix}` },
+    { ...baro, instanceId: `sens-baro-${prefix}` },
+    { ...cam, instanceId: `cam-${prefix}` },
+    { ...led, instanceId: `acc-led-${prefix}` },
+    { ...skids, instanceId: `acc-skids-${prefix}` },
+    { ...gps, instanceId: `acc-gps-${prefix}` },
+  ];
+}
+
 export const SIMULATION_TESTS = {
   Basic: [
     {
