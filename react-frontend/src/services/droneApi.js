@@ -3,7 +3,7 @@
 
 const API_BASE = 'http://localhost:8000/api';
 const LOCAL_STORAGE_KEY = 'droneforge_saved_designs';
-const CURRENT_BUILD_KEY = 'droneforge_current_build_v2';
+const CURRENT_BUILD_KEY = 'droneforge_current_build';
 
 /**
  * Check if the FastAPI backend is running
