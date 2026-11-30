@@ -470,8 +470,10 @@ export default function DroneForgeSimulator({
     }
 
     // Build 3D Drone Model from Builder components
-    const { droneGroup, propMeshes } = buildDrone3DModel(installedComponents);
+    const { droneGroup, propMeshes, propDiscs, strobeMeshes } = buildDrone3DModel(installedComponents);
     simRef.current.rotors = propMeshes;
+    simRef.current.propDiscs = propDiscs || [];
+    simRef.current.strobes = strobeMeshes || [];
 
     // Calculate actual physical mass from builder components
     const totalMassGrams = installedComponents.reduce((acc, c) => acc + (c.weight || 0), 0);
@@ -663,6 +665,26 @@ export default function DroneForgeSimulator({
       simRef.current.rotors.forEach((rotor, idx) => {
         rotor.rotation.y += (idx % 2 === 0 ? 1 : -1) * rotorSpeed;
       });
+
+      // Dynamic High-RPM Rotor Motion Blur Discs
+      const rpmRatio = maxPhysicalRPM > 0 ? Math.min(1, rpm / (maxPhysicalRPM * 0.65)) : 0;
+      if (simRef.current.propDiscs) {
+        simRef.current.propDiscs.forEach((disc) => {
+          if (disc.material) {
+            disc.material.opacity = rpmRatio * 0.68;
+          }
+        });
+      }
+
+      // Rear Navigation Strobe Pulse (Real UAV anti-collision flash)
+      if (simRef.current.strobes) {
+        const strobeOn = (now % 1.2) < 0.16;
+        simRef.current.strobes.forEach((led) => {
+          if (led.material) {
+            led.material.color.setHex(strobeOn ? 0xff2244 : 0x450a0a);
+          }
+        });
+      }
 
       // Animate 3D Waypoint Beacons & Dynamic Pulsing
       if (simRef.current.wpMeshes && simRef.current.wpMeshes.length > 0) {

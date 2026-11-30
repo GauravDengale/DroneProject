@@ -1,12 +1,72 @@
 import * as THREE from 'three';
 
 /**
- * Procedurally generates a 3D Three.js drone model based on installed components.
- * Returns { droneGroup, propMeshes, armCount }
+ * Generates a procedural 2x2 twill carbon fiber CanvasTexture for realistic airframe shading.
+ */
+function createCarbonTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 64;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#0d131c';
+  ctx.fillRect(0, 0, 64, 64);
+
+  const cell = 8;
+  for (let y = 0; y < 64; y += cell) {
+    for (let x = 0; x < 64; x += cell) {
+      const diag = ((x + y) / cell) % 2 === 0;
+      ctx.fillStyle = diag ? '#1a2332' : '#0f1622';
+      ctx.fillRect(x, y, cell - 1, cell - 1);
+      ctx.fillStyle = diag ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.25)';
+      ctx.fillRect(x, y, cell / 2, cell / 2);
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(6, 6);
+  return tex;
+}
+
+/**
+ * Generates a radial gradient motion-blur disc texture for high-RPM spinning propellers.
+ */
+function createRotorDiscTexture(hexColor = '#84cc16') {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  const cx = 128;
+  const cy = 128;
+
+  const grad = ctx.createRadialGradient(cx, cy, 12, cx, cy, 126);
+  grad.addColorStop(0.0, 'rgba(255, 255, 255, 0.0)');
+  grad.addColorStop(0.18, 'rgba(255, 255, 255, 0.08)');
+  grad.addColorStop(0.55, 'rgba(200, 220, 255, 0.14)');
+  grad.addColorStop(0.88, 'rgba(255, 255, 255, 0.25)');
+  grad.addColorStop(0.96, hexColor);
+  grad.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
+
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 126, 0, Math.PI * 2);
+  ctx.fill();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  return tex;
+}
+
+/**
+ * Procedurally generates a realistic 3D Three.js quadcopter model based on installed components.
+ * Returns { droneGroup, propMeshes, propDiscs, strobeMeshes }
  */
 export function buildDrone3DModel(installedComponents = []) {
   const droneGroup = new THREE.Group();
   const propMeshes = [];
+  const propDiscs = [];
+  const strobeMeshes = [];
 
   // Parse components
   const frameComp = installedComponents.find((c) => c.category === 'frames') || {
@@ -28,50 +88,96 @@ export function buildDrone3DModel(installedComponents = []) {
 
   // Determine frame geometry
   const isHFrame = frameComp.id === 'frame-h450' || frameComp.id === 'frame-lr500';
-  let armLength = 1.9;
-  if (frameComp.id === 'frame-r210') armLength = 1.5;
-  if (frameComp.id === 'frame-lr500') armLength = 2.4;
-  if (frameComp.id === 'frame-h450') armLength = 2.1;
+  let armLength = 1.95;
+  if (frameComp.id === 'frame-r210') armLength = 1.55;
+  if (frameComp.id === 'frame-lr500') armLength = 2.45;
+  if (frameComp.id === 'frame-h450') armLength = 2.15;
 
-  // 1. Central Body Plate (Dark Cyan Carbon Finish)
-  const bodyGeo = new THREE.BoxGeometry(1.2, 0.32, 1.2);
-  const bodyMat = new THREE.MeshStandardMaterial({
-    color: 0x008b8b,
-    metalness: 0.7,
+  // Materials
+  const carbonTex = createCarbonTexture();
+  const carbonMat = new THREE.MeshStandardMaterial({
+    map: carbonTex,
+    color: 0x263244,
+    metalness: 0.45,
+    roughness: 0.38,
+  });
+
+  const darkAlloyMat = new THREE.MeshStandardMaterial({
+    color: 0x0f172a,
+    metalness: 0.85,
     roughness: 0.25,
   });
-  const bodyMesh = new THREE.Mesh(bodyGeo, bodyMat);
-  bodyMesh.position.y = 0.32;
-  bodyMesh.castShadow = true;
-  bodyMesh.receiveShadow = true;
-  droneGroup.add(bodyMesh);
 
-  // Top plate accent cover
-  const topPlate = new THREE.Mesh(
-    new THREE.BoxGeometry(0.9, 0.08, 0.9),
-    new THREE.MeshStandardMaterial({ color: 0x07111e, metalness: 0.9, roughness: 0.2 })
-  );
-  topPlate.position.set(0, 0.5, 0);
-  droneGroup.add(topPlate);
-
-  // 2. Arms (4 Arms)
-  const armMat = new THREE.MeshStandardMaterial({
-    color: 0x007a7a,
-    metalness: 0.75,
-    roughness: 0.3,
+  const standoffMat = new THREE.MeshStandardMaterial({
+    color: 0x06b6d4, // Anodized Cyan aluminum standoffs
+    metalness: 0.9,
+    roughness: 0.18,
   });
 
+  // 1. Multi-Plate Carbon Fiber Chassis
+  // Bottom main PDB plate
+  const bottomPlate = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.08, 1.45), carbonMat);
+  bottomPlate.position.set(0, 0.22, 0);
+  bottomPlate.castShadow = true;
+  bottomPlate.receiveShadow = true;
+  droneGroup.add(bottomPlate);
+
+  // Mid structural cage / electronics bay
+  const midCore = new THREE.Mesh(
+    new THREE.BoxGeometry(0.92, 0.22, 1.18),
+    darkAlloyMat
+  );
+  midCore.position.set(0, 0.36, 0);
+  midCore.castShadow = true;
+  droneGroup.add(midCore);
+
+  // Top canopy carbon plate (tapered look)
+  const topPlate = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.07, 1.32), carbonMat);
+  topPlate.position.set(0, 0.52, -0.02);
+  topPlate.castShadow = true;
+  droneGroup.add(topPlate);
+
+  // 4 Anodized Hex Standoffs connecting bottom & top plates
+  const standoffPositions = [
+    [0.42, 0.37, 0.54],
+    [-0.42, 0.37, 0.54],
+    [0.42, 0.37, -0.54],
+    [-0.42, 0.37, -0.54],
+  ];
+  standoffPositions.forEach(([sx, sy, sz]) => {
+    const standoff = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.04, 0.04, 0.28, 6),
+      standoffMat
+    );
+    standoff.position.set(sx, sy, sz);
+    droneGroup.add(standoff);
+  });
+
+  // 2. Arms, ESCs, Navigation LEDs, Motors & Pitched Propellers
   const armAngles = isHFrame
-    ? [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2]
+    ? [Math.PI / 6, (5 * Math.PI) / 6, (7 * Math.PI) / 6, (11 * Math.PI) / 6]
     : [Math.PI / 4, (3 * Math.PI) / 4, (5 * Math.PI) / 4, (7 * Math.PI) / 4];
 
+  const copperMat = new THREE.MeshStandardMaterial({
+    color: 0xd97706,
+    metalness: 0.9,
+    roughness: 0.25,
+  });
+
+  const escMat = new THREE.MeshStandardMaterial({
+    color: 0x090d16,
+    metalness: 0.3,
+    roughness: 0.6,
+  });
+
   armAngles.forEach((angle, idx) => {
-    const armGeo = new THREE.BoxGeometry(armLength, 0.12, 0.16);
-    const armMesh = new THREE.Mesh(armGeo, armMat);
+    // Tapered carbon arm
+    const armGeo = new THREE.BoxGeometry(armLength, 0.09, 0.17);
+    const armMesh = new THREE.Mesh(armGeo, carbonMat);
     const xOffset = (Math.cos(angle) * armLength) / 2;
     const zOffset = (Math.sin(angle) * armLength) / 2;
 
-    armMesh.position.set(xOffset, 0.3, zOffset);
+    armMesh.position.set(xOffset, 0.26, zOffset);
     armMesh.rotation.y = -angle;
     armMesh.castShadow = true;
     droneGroup.add(armMesh);
@@ -79,139 +185,377 @@ export function buildDrone3DModel(installedComponents = []) {
     const mountX = Math.cos(angle) * armLength;
     const mountZ = Math.sin(angle) * armLength;
 
+    // Circular carbon motor mount pad at arm tip
+    const pad = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.32, 0.34, 0.09, 20),
+      carbonMat
+    );
+    pad.position.set(mountX, 0.26, mountZ);
+    pad.castShadow = true;
+    droneGroup.add(pad);
+
+    // Individual BLHeli ESC module mounted mid-arm
+    const escX = Math.cos(angle) * (armLength * 0.56);
+    const escZ = Math.sin(angle) * (armLength * 0.56);
+    const escMesh = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.07, 0.22), escMat);
+    escMesh.position.set(escX, 0.33, escZ);
+    escMesh.rotation.y = -angle;
+    droneGroup.add(escMesh);
+
+    // Arm-tip Navigation LED (Front Z > 0 = Cyan/Green, Rear Z < 0 = Red strobe)
+    const isFront = mountZ > 0;
+    const ledColor = isFront ? 0x10b981 : 0xef4444;
+    const navLed = new THREE.Mesh(
+      new THREE.SphereGeometry(0.055, 8, 8),
+      new THREE.MeshBasicMaterial({ color: ledColor })
+    );
+    navLed.position.set(mountX * 1.08, 0.26, mountZ * 1.08);
+    droneGroup.add(navLed);
+    if (!isFront) strobeMeshes.push(navLed);
+
     // Motors
     if (hasMotors) {
-      const motorColor = motorComp?.id === 'motor-3508' ? 0xb45309 : motorComp?.id === 'motor-2306' ? 0x2563eb : 0x8b1c1c;
-      const motorGeo = new THREE.CylinderGeometry(0.3, 0.3, 0.44, 20);
-      const motorMat = new THREE.MeshStandardMaterial({
-        color: motorColor,
-        metalness: 0.85,
-        roughness: 0.2,
-      });
-      const motorMesh = new THREE.Mesh(motorGeo, motorMat);
-      motorMesh.position.set(mountX, 0.56, mountZ);
-      motorMesh.castShadow = true;
-      droneGroup.add(motorMesh);
+      const motorColor =
+        motorComp?.id === 'motor-3508'
+          ? 0xd97706
+          : motorComp?.id === 'motor-2306'
+          ? 0x2563eb
+          : 0xb91c1c;
 
-      // Motor shaft
-      const shaft = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.1, 0.1, 0.18, 16),
-        new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.95 })
+      const bellMat = new THREE.MeshStandardMaterial({
+        color: motorColor,
+        metalness: 0.88,
+        roughness: 0.18,
+      });
+
+      // Lower motor base stator ring
+      const motorBase = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.28, 0.30, 0.10, 24),
+        darkAlloyMat
       );
-      shaft.position.set(mountX, 0.82, mountZ);
+      motorBase.position.set(mountX, 0.35, mountZ);
+      droneGroup.add(motorBase);
+
+      // Visible copper stator windings ring
+      const statorCoil = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.25, 0.25, 0.12, 20),
+        copperMat
+      );
+      statorCoil.position.set(mountX, 0.44, mountZ);
+      droneGroup.add(statorCoil);
+
+      // Upper anodized motor bell
+      const motorBell = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.27, 0.29, 0.22, 24),
+        bellMat
+      );
+      motorBell.position.set(mountX, 0.56, mountZ);
+      motorBell.castShadow = true;
+      droneGroup.add(motorBell);
+
+      // Stepped cooling top cap
+      const motorCap = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.18, 0.26, 0.06, 20),
+        darkAlloyMat
+      );
+      motorCap.position.set(mountX, 0.70, mountZ);
+      droneGroup.add(motorCap);
+
+      // Threaded Titanium Motor Shaft
+      const shaft = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.06, 0.06, 0.18, 16),
+        new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.95, roughness: 0.1 })
+      );
+      shaft.position.set(mountX, 0.80, mountZ);
       droneGroup.add(shaft);
 
-      // Propellers
+      // Propellers + Motion Blur Disc
       if (hasProps) {
         const propGroup = new THREE.Group();
-        propGroup.position.set(mountX, 0.92, mountZ);
+        propGroup.position.set(mountX, 0.86, mountZ);
 
-        const propColor = propComp?.id === 'prop-7x3' ? 0x06b6d4 : propComp?.id === 'prop-tri5' ? 0xec4899 : 0x84cc16;
+        const propHexStr =
+          propComp?.id === 'prop-7x3'
+            ? '#06b6d4'
+            : propComp?.id === 'prop-tri5'
+            ? '#ec4899'
+            : '#84cc16';
+        const propColor =
+          propComp?.id === 'prop-7x3'
+            ? 0x06b6d4
+            : propComp?.id === 'prop-tri5'
+            ? 0xec4899
+            : 0x84cc16;
+
         const bladeMat = new THREE.MeshStandardMaterial({
           color: propColor,
-          metalness: 0.3,
-          roughness: 0.35,
+          metalness: 0.25,
+          roughness: 0.30,
+          transparent: true,
+          opacity: 0.95,
         });
 
         const bladeCount = propComp?.blades || (propComp?.id === 'prop-tri5' ? 3 : 2);
-        const bladeLen = propComp?.id === 'prop-7x3' ? 1.8 : 1.4;
+        const bladeLen = propComp?.id === 'prop-7x3' ? 1.15 : 0.88; // radius per blade
 
+        // Central prop hub
+        const hub = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.11, 0.12, 0.07, 16),
+          bladeMat
+        );
+        propGroup.add(hub);
+
+        // Sculpted pitched airfoil blades
+        const spinDir = idx % 2 === 0 ? 1 : -1;
         for (let b = 0; b < bladeCount; b++) {
           const bAngle = (b * (Math.PI * 2)) / bladeCount;
-          const bladeMesh = new THREE.Mesh(new THREE.BoxGeometry(bladeLen, 0.03, 0.16), bladeMat);
-          bladeMesh.rotation.y = bAngle;
-          bladeMesh.castShadow = true;
-          propGroup.add(bladeMesh);
+          const bladePivot = new THREE.Group();
+          bladePivot.rotation.y = bAngle;
+
+          // Inner blade root
+          const rootMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(bladeLen * 0.5, 0.025, 0.17),
+            bladeMat
+          );
+          rootMesh.position.x = bladeLen * 0.28;
+          rootMesh.rotation.x = spinDir * 0.22; // Airfoil pitch twist!
+          rootMesh.castShadow = true;
+          bladePivot.add(rootMesh);
+
+          // Tapered outer blade tip
+          const tipMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(bladeLen * 0.52, 0.018, 0.11),
+            bladeMat
+          );
+          tipMesh.position.x = bladeLen * 0.74;
+          tipMesh.rotation.x = spinDir * 0.14; // Washout pitch at tip
+          tipMesh.castShadow = true;
+          bladePivot.add(tipMesh);
+
+          propGroup.add(bladePivot);
         }
 
+        // Anodized M5 Nylock Prop Nut
         const nut = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.08, 0.08, 0.08, 12),
-          new THREE.MeshStandardMaterial({ color: 0x000000, metalness: 0.9 })
+          new THREE.CylinderGeometry(0.06, 0.075, 0.07, 6),
+          standoffMat
         );
-        nut.position.y = 0.04;
+        nut.position.y = 0.06;
         propGroup.add(nut);
 
         droneGroup.add(propGroup);
         propMeshes.push(propGroup);
+
+        // High-RPM Translucent Motion Blur Disc
+        const discRadius = bladeLen * 1.02;
+        const discGeo = new THREE.CircleGeometry(discRadius, 32);
+        const discMat = new THREE.MeshBasicMaterial({
+          map: createRotorDiscTexture(propHexStr),
+          transparent: true,
+          opacity: 0.0, // Scales dynamically with RPM in Simulator!
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        });
+        const discMesh = new THREE.Mesh(discGeo, discMat);
+        discMesh.rotation.x = -Math.PI / 2;
+        discMesh.position.set(mountX, 0.87, mountZ);
+        droneGroup.add(discMesh);
+        propDiscs.push(discMesh);
       }
     }
   });
 
-  // 3. Battery (Underneath Chassis)
+  // 3. LiPo Battery Pack (Underneath or Top-Mounted with XT60 & Strap)
   if (batteryComp) {
-    const batGeo = new THREE.BoxGeometry(0.82, 0.3, 0.55);
-    const batMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.4, roughness: 0.6 });
-    const batMesh = new THREE.Mesh(batGeo, batMat);
-    batMesh.position.set(0, 0.08, 0);
-    batMesh.castShadow = true;
-    droneGroup.add(batMesh);
+    const batGroup = new THREE.Group();
+    batGroup.position.set(0, 0.06, -0.05);
 
-    // Yellow LiPo warning strap
+    const batBody = new THREE.Mesh(
+      new THREE.BoxGeometry(0.68, 0.26, 1.05),
+      new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.3, roughness: 0.55 })
+    );
+    batBody.castShadow = true;
+    batGroup.add(batBody);
+
+    // Battery brand wrap label
+    const labelWrap = new THREE.Mesh(
+      new THREE.BoxGeometry(0.70, 0.16, 0.65),
+      new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.4 })
+    );
+    batGroup.add(labelWrap);
+
+    // Kevlar Velcro Battery Strap
     const strap = new THREE.Mesh(
-      new THREE.BoxGeometry(0.2, 0.32, 0.57),
-      new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.4 })
+      new THREE.BoxGeometry(0.73, 0.29, 0.16),
+      new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.5 })
     );
-    strap.position.set(0, 0.08, 0);
-    droneGroup.add(strap);
+    strap.position.z = 0.05;
+    batGroup.add(strap);
+
+    // Yellow XT60 Power Connector
+    const xt60 = new THREE.Mesh(
+      new THREE.BoxGeometry(0.14, 0.10, 0.16),
+      new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.3 })
+    );
+    xt60.position.set(0.22, 0.12, -0.45);
+    batGroup.add(xt60);
+
+    droneGroup.add(batGroup);
   }
 
-  // 4. Flight Controller (Top PCB with LED)
+  // 4. Flight Controller Stack (PCB + MCU + USB-C + Telemetry LED)
   if (fcComp) {
-    const fcMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(0.56, 0.2, 0.56),
-      new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.5, roughness: 0.3 })
-    );
-    fcMesh.position.set(0, 0.62, 0);
-    fcMesh.castShadow = true;
-    droneGroup.add(fcMesh);
+    const fcGroup = new THREE.Group();
+    fcGroup.position.set(0, 0.58, 0);
 
-    const led = new THREE.Mesh(
-      new THREE.SphereGeometry(0.04, 8, 8),
-      new THREE.MeshBasicMaterial({ color: 0x10b981 })
+    // FC PCB
+    const fcPcb = new THREE.Mesh(
+      new THREE.BoxGeometry(0.54, 0.05, 0.54),
+      new THREE.MeshStandardMaterial({ color: 0x064e3b, metalness: 0.4, roughness: 0.35 })
     );
-    led.position.set(0.18, 0.74, 0.18);
-    droneGroup.add(led);
+    fcPcb.castShadow = true;
+    fcGroup.add(fcPcb);
+
+    // Central STM32 Processor IC
+    const mcu = new THREE.Mesh(
+      new THREE.BoxGeometry(0.18, 0.04, 0.18),
+      darkAlloyMat
+    );
+    mcu.position.y = 0.04;
+    fcGroup.add(mcu);
+
+    // Silver USB-C Port
+    const usbPort = new THREE.Mesh(
+      new THREE.BoxGeometry(0.12, 0.05, 0.08),
+      new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.9, roughness: 0.2 })
+    );
+    usbPort.position.set(0.24, 0.02, 0);
+    fcGroup.add(usbPort);
+
+    // FC Status LED
+    const fcLed = new THREE.Mesh(
+      new THREE.SphereGeometry(0.035, 8, 8),
+      new THREE.MeshBasicMaterial({ color: 0x00f0ff })
+    );
+    fcLed.position.set(-0.18, 0.045, 0.18);
+    fcGroup.add(fcLed);
+
+    droneGroup.add(fcGroup);
   }
 
-  // 5. Front Camera
+  // 5. Front FPV / Gimbal Camera with Aluminum Cage & Anti-Reflective Lens
   if (camComp) {
-    const camMount = new THREE.Group();
-    camMount.position.set(0, 0.38, 0.65);
-    camMount.rotation.x = -0.28;
+    const camGroup = new THREE.Group();
+    camGroup.position.set(0, 0.38, 0.68);
+    camGroup.rotation.x = -0.22; // 12-deg upward FPV tilt
 
-    const camBody = new THREE.Mesh(
-      new THREE.BoxGeometry(0.24, 0.2, 0.24),
-      new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.8, roughness: 0.3 })
+    const camHousing = new THREE.Mesh(
+      new THREE.BoxGeometry(0.28, 0.24, 0.24),
+      darkAlloyMat
     );
-    const camLens = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.08, 0.08, 0.08, 16),
-      new THREE.MeshStandardMaterial({ color: 0x00f0ff, metalness: 0.9, roughness: 0.1 })
+    camHousing.castShadow = true;
+    camGroup.add(camHousing);
+
+    // Lens barrel
+    const barrel = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.10, 0.11, 0.12, 20),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.9, roughness: 0.2 })
     );
-    camLens.rotation.x = Math.PI / 2;
-    camLens.position.z = 0.13;
-    camMount.add(camBody);
-    camMount.add(camLens);
-    droneGroup.add(camMount);
+    barrel.rotation.x = Math.PI / 2;
+    barrel.position.z = 0.14;
+    camGroup.add(barrel);
+
+    // Optical glass lens element
+    const glassLens = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.08, 0.08, 0.03, 20),
+      new THREE.MeshStandardMaterial({
+        color: 0x00f0ff,
+        emissive: 0x003344,
+        metalness: 0.95,
+        roughness: 0.05,
+      })
+    );
+    glassLens.rotation.x = Math.PI / 2;
+    glassLens.position.z = 0.20;
+    camGroup.add(glassLens);
+
+    droneGroup.add(camGroup);
   }
 
-  // 6. Sensor (LiDAR / GPS Dome)
+  // 6. Rear VTX Pagoda / Lollipop Antenna (Always adds realism to rear stack)
+  const antGroup = new THREE.Group();
+  antGroup.position.set(0, 0.56, -0.62);
+  antGroup.rotation.x = -0.35;
+
+  const antStalk = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.025, 0.025, 0.42, 10),
+    darkAlloyMat
+  );
+  antStalk.position.y = 0.20;
+  antGroup.add(antStalk);
+
+  const antCap = new THREE.Mesh(
+    new THREE.SphereGeometry(0.08, 14, 14),
+    new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.3, metalness: 0.2 })
+  );
+  antCap.position.y = 0.42;
+  antGroup.add(antCap);
+  droneGroup.add(antGroup);
+
+  // 7. GPS Mast / LiDAR Sensor Dome
   if (sensorComp) {
-    const sensorMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.16, 0.16, 0.14, 16),
-      new THREE.MeshStandardMaterial({ color: 0x0284c7, metalness: 0.7 })
+    const gpsGroup = new THREE.Group();
+    gpsGroup.position.set(-0.22, 0.56, -0.25);
+
+    const mast = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.025, 0.03, 0.32, 10),
+      carbonMat
     );
-    sensorMesh.position.set(0, fcComp ? 0.82 : 0.58, 0);
-    droneGroup.add(sensorMesh);
+    mast.position.y = 0.16;
+    gpsGroup.add(mast);
+
+    const dome = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.18, 0.20, 0.09, 20),
+      darkAlloyMat
+    );
+    dome.position.y = 0.34;
+    dome.castShadow = true;
+    gpsGroup.add(dome);
+
+    const gpsRing = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.19, 0.19, 0.02, 20),
+      standoffMat
+    );
+    gpsRing.position.y = 0.31;
+    gpsGroup.add(gpsRing);
+
+    droneGroup.add(gpsGroup);
   }
 
-  // 7. Landing Gear Skids
-  const skidMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.8 });
-  const skidL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.32, 1.2), skidMat);
-  skidL.position.set(0.44, 0.05, 0);
-  const skidR = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.32, 1.2), skidMat);
-  skidR.position.set(-0.44, 0.05, 0);
-  droneGroup.add(skidL);
-  droneGroup.add(skidR);
+  // 8. Tubular Carbon Landing Gear Skids with Struts
+  const skidOffsets = [0.46, -0.46];
+  skidOffsets.forEach((xPos) => {
+    // Horizontal tubular rail
+    const rail = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.032, 0.032, 1.35, 12),
+      carbonMat
+    );
+    rail.rotation.x = Math.PI / 2;
+    rail.position.set(xPos, -0.05, 0);
+    rail.castShadow = true;
+    droneGroup.add(rail);
 
-  return { droneGroup, propMeshes };
+    // Front & Rear angled struts connecting rail to bottom frame
+    [-0.38, 0.38].forEach((zPos) => {
+      const strut = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.025, 0.025, 0.30, 10),
+        darkAlloyMat
+      );
+      strut.position.set(xPos * 0.85, 0.08, zPos);
+      strut.rotation.z = xPos > 0 ? -0.35 : 0.35;
+      droneGroup.add(strut);
+    });
+  });
+
+  return { droneGroup, propMeshes, propDiscs, strobeMeshes };
 }
