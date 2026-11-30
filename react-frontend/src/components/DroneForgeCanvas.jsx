@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { Maximize2, Minimize2, RotateCcw, Grid, Palette } from 'lucide-react';
 import { buildDrone3DModel } from '../utils/droneMeshBuilder';
 
@@ -75,6 +76,12 @@ export default function DroneForgeCanvas({
     container.appendChild(renderer.domElement);
     rendererRef.current = renderer;
 
+    // Studio IBL Environment Reflections for PBR Carbon Fiber, Metals & Lens
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    const envTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = envTex;
+    scene.environmentIntensity = 0.85;
+
     // Controls
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
@@ -84,20 +91,30 @@ export default function DroneForgeCanvas({
     controls.maxDistance = 25;
     controlsRef.current = controls;
 
-    // Lighting
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.9);
-    scene.add(ambientLight);
+    // Lighting (3-Point Studio Rig)
+    const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x0f172a, 0.7);
+    scene.add(hemiLight);
 
-    const dirLight1 = new THREE.DirectionalLight(0xffffff, 1.4);
+    const dirLight1 = new THREE.DirectionalLight(0xffffff, 1.5);
     dirLight1.position.set(8, 12, 6);
     dirLight1.castShadow = true;
-    dirLight1.shadow.mapSize.width = 1024;
-    dirLight1.shadow.mapSize.height = 1024;
+    dirLight1.shadow.mapSize.width = 2048;
+    dirLight1.shadow.mapSize.height = 2048;
+    dirLight1.shadow.bias = -0.0005;
     scene.add(dirLight1);
 
-    const dirLight2 = new THREE.DirectionalLight(0x00f0ff, 0.6);
-    dirLight2.position.set(-8, -4, -6);
+    const dirLight2 = new THREE.DirectionalLight(0x00f0ff, 0.75);
+    dirLight2.position.set(-8, 4, -6);
     scene.add(dirLight2);
+
+    // Grounded Shadow-Receiving Showroom Disc
+    const floorGeo = new THREE.CircleGeometry(12, 64);
+    const floorMat = new THREE.ShadowMaterial({ opacity: 0.45 });
+    const floorMesh = new THREE.Mesh(floorGeo, floorMat);
+    floorMesh.rotation.x = -Math.PI / 2;
+    floorMesh.position.y = -0.08;
+    floorMesh.receiveShadow = true;
+    scene.add(floorMesh);
 
     // Floor Grid (matches Black Book with subtle cyan/purple grid lines)
     const gridHelper = new THREE.GridHelper(20, 20, 0x1e3a5f, 0x121e33);
@@ -215,6 +232,8 @@ export default function DroneForgeCanvas({
     return () => {
       window.removeEventListener('resize', handleResize);
       if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
+      envTex.dispose();
+      pmremGenerator.dispose();
       if (rendererRef.current?.domElement && container.contains(rendererRef.current.domElement)) {
         container.removeChild(rendererRef.current.domElement);
       }

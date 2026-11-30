@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState, useMemo } from 'react';
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { socket } from '../services/socket';
 import { SIMULATION_TESTS, COMPONENT_CATALOG } from '../data/droneForgeData';
 import { buildDrone3DModel } from '../utils/droneMeshBuilder';
@@ -403,15 +404,22 @@ export default function DroneForgeSimulator({
     container.appendChild(renderer.domElement);
     simRef.current.renderer = renderer;
 
-    // Lighting
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.85);
-    scene.add(ambientLight);
+    // Studio IBL Environment Reflections for PBR Carbon Fiber, Motors & Lens
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    const envTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = envTex;
+    scene.environmentIntensity = 0.85;
 
-    const dirLight = new THREE.DirectionalLight(0xffffff, 1.3);
+    // Lighting
+    const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x0f172a, 0.75);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.45);
     dirLight.position.set(20, 40, 20);
     dirLight.castShadow = true;
     dirLight.shadow.mapSize.width = 2048;
     dirLight.shadow.mapSize.height = 2048;
+    dirLight.shadow.bias = -0.0005;
     scene.add(dirLight);
 
     const cyanPoint = new THREE.PointLight(0x00f0ff, 2.0, 50);
@@ -550,7 +558,9 @@ export default function DroneForgeSimulator({
         } else {
           const altErr = p.targetAlt - p.pos.y;
           const eqThrottle = (totalMass * 9.81) / Math.max(p.maxThrust, 1.0);
-          const hoverThrottle = Math.min(Math.max(eqThrottle + altErr * 0.30 - p.vel.y * 0.35, 0.0), 1.0);
+          // AirMode minimum idle throttle (8%) while airborne so props keep spinning during descent
+          const minIdle = p.pos.y > 0.38 ? 0.08 : 0.0;
+          const hoverThrottle = Math.min(Math.max(eqThrottle + altErr * 0.30 - p.vel.y * 0.35, minIdle), 1.0);
           p.targetThrottle = hoverThrottle;
         }
       }
@@ -659,8 +669,14 @@ export default function DroneForgeSimulator({
       droneGroup.position.copy(p.pos);
       droneGroup.rotation.set(p.rot.x, p.rot.y, p.rot.z);
 
-      // Spin Rotors based on real Motor KV & Battery Voltage
-      const rpm = Math.round(p.throttle * maxPhysicalRPM);
+      // Spin Rotors based on real Motor KV & Battery Voltage + AirMode Idle + Autorotation Windmill
+      const isCurrentlyAirborne = p.pos.y > 0.35;
+      const idleThrottle = (hasBattery && hasFC && isCurrentlyAirborne) ? 0.08 : 0.0;
+      const effectiveThrottle = Math.max(p.throttle, idleThrottle);
+      const poweredRPM = Math.round(effectiveThrottle * maxPhysicalRPM);
+      // Aerodynamic windmilling: falling through air spins pitched blades even at 0 throttle
+      const windmillRPM = (isCurrentlyAirborne && p.vel.y < -0.3) ? Math.round(Math.abs(p.vel.y) * 240) : 0;
+      const rpm = Math.max(poweredRPM, windmillRPM);
       const rotorSpeed = (rpm / 60) * Math.PI * 2 * delta;
       simRef.current.rotors.forEach((rotor, idx) => {
         rotor.rotation.y += (idx % 2 === 0 ? 1 : -1) * rotorSpeed;
@@ -799,6 +815,8 @@ export default function DroneForgeSimulator({
         clearInterval(scenarioTimerRef.current);
         scenarioTimerRef.current = null;
       }
+      envTex.dispose();
+      pmremGenerator.dispose();
       renderer.dispose();
     };
   }, [camMode, installedComponents]);
