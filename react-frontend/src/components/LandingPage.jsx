@@ -54,7 +54,7 @@ export default function LandingPage({ setActiveView }) {
         {/* CTA Buttons */}
         <div style={{ display: 'flex', justifyContent: 'center', gap: '16px' }}>
           <button
-            onClick={() => setActiveView('simulator')}
+            onClick={(e) => e.preventDefault()}
             style={{
               background: 'linear-gradient(135deg, var(--accent-cyan), #0077ff)',
               color: '#000',

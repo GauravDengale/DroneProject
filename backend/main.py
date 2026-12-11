@@ -10,7 +10,7 @@ from pydantic import BaseModel
 DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "drones.db")
 
 app = FastAPI(
-    title="DroneForge Design & Persistence API",
+    title="AeroCraft 3D Design & Persistence API",
     description="Lightweight FastAPI microservice for drone configuration persistence with SQLite",
     version="1.0.0"
 )
@@ -58,7 +58,7 @@ class SaveDroneRequest(BaseModel):
 def health_check():
     return {
         "status": "online",
-        "service": "DroneForge Persistence Service",
+        "service": "AeroCraft 3D Persistence Service",
         "database": "SQLite (drones.db)",
         "timestamp": datetime.utcnow().isoformat()
     }

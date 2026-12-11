@@ -1,7 +1,6 @@
 import React, { useState, useEffect, Component } from 'react';
 import DroneForgeNavbar from './components/DroneForgeNavbar';
 import DroneForgeBuilder from './components/DroneForgeBuilder';
-import DroneForgeSimulator from './components/DroneForgeSimulator';
 import ClassicDashboard from './components/ClassicDashboard';
 import ExportModal from './components/ExportModal';
 import { COMPONENT_CATALOG } from './data/droneForgeData';
@@ -136,15 +135,7 @@ export default function App() {
             <DroneForgeBuilder
               installedComponents={installedComponents}
               setInstalledComponents={setInstalledComponents}
-              onProceedToSimulate={() => setActiveView('simulator')}
-            />
-          )}
-
-          {activeView === 'simulator' && (
-            <DroneForgeSimulator
-              installedComponents={installedComponents}
-              setInstalledComponents={setInstalledComponents}
-              onBackToBuilder={() => setActiveView('builder')}
+              onProceedToSimulate={() => {}}
             />
           )}
 

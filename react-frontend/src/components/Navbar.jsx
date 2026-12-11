@@ -1,12 +1,11 @@
 import React from 'react';
-import { Plane, Wrench, Home, LayoutDashboard, Radio } from 'lucide-react';
+import { Plane, Wrench, Home, Radio } from 'lucide-react';
 
 export default function Navbar({ activeView, setActiveView, isAirborne }) {
   const navItems = [
     { id: 'landing', label: 'Project Home', icon: Home },
     { id: 'simulator', label: '3D Flight Sim', icon: Plane },
     { id: 'builder', label: 'Drone Builder', icon: Wrench },
-    { id: 'classic', label: 'MuJoCo Deck', icon: LayoutDashboard },
   ];
 
   return (

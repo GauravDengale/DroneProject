@@ -1,5 +1,5 @@
 import React from 'react';
-import { Plane, Settings, Zap, Download, Layers, Cloud, HardDrive } from 'lucide-react';
+import { Plane, Settings, Zap, Download, Cloud, HardDrive } from 'lucide-react';
 
 export default function DroneForgeNavbar({
   activeView,
@@ -44,7 +44,7 @@ export default function DroneForgeNavbar({
             lineHeight: 1.1,
             margin: 0,
           }}>
-            DroneForge
+            AeroCraft 3D
           </h1>
           <p style={{
             fontSize: '0.72rem',
@@ -52,7 +52,7 @@ export default function DroneForgeNavbar({
             letterSpacing: '0.5px',
             margin: 0,
           }}>
-            Design & Simulate
+            3D UAV Builder
           </p>
         </div>
       </div>
@@ -89,7 +89,7 @@ export default function DroneForgeNavbar({
         </button>
 
         <button
-          onClick={() => setActiveView('simulator')}
+          onClick={(e) => e.preventDefault()}
           style={{
             display: 'inline-flex',
             alignItems: 'center',
@@ -111,7 +111,7 @@ export default function DroneForgeNavbar({
         </button>
       </div>
 
-      {/* Top Right: Status, MuJoCo Deck & Persistence Manager */}
+      {/* Top Right: Status & Persistence Manager */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
         {/* Persistence Status Pill */}
         <div
@@ -135,27 +135,6 @@ export default function DroneForgeNavbar({
           {backendOnline ? <Cloud size={13} /> : <HardDrive size={13} />}
           <span>{backendOnline ? 'FastAPI Sync Online' : 'Local Persistence'}</span>
         </div>
-
-        <button
-          onClick={() => setActiveView(activeView === 'classic' ? 'builder' : 'classic')}
-          title="Toggle MuJoCo Backend Bridge"
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '6px',
-            padding: '6px 14px',
-            borderRadius: '8px',
-            fontSize: '0.78rem',
-            fontWeight: 500,
-            cursor: 'pointer',
-            border: activeView === 'classic' ? '1px solid #1ae5be' : '1px solid #1e293b',
-            background: activeView === 'classic' ? 'rgba(26, 229, 190, 0.15)' : 'rgba(255, 255, 255, 0.03)',
-            color: activeView === 'classic' ? '#1ae5be' : '#64748b',
-          }}
-        >
-          <Layers size={14} />
-          {activeView === 'classic' ? 'Back to Forge' : 'MuJoCo Deck'}
-        </button>
 
         <button
           onClick={onExport}
